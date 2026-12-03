@@ -9,6 +9,7 @@ const state = { status: 'iniciando', qr: null, me: null };
 const sentIds = new Set();
 let sock = null;
 let B = null;
+let lastDir = null;
 
 function unwrap(msg) {
   return msg?.ephemeralMessage?.message || msg?.viewOnceMessage?.message || msg?.viewOnceMessageV2?.message || msg?.documentWithCaptionMessage?.message || msg;
@@ -36,10 +37,14 @@ function extractText(msg) {
 
 async function start(authDir, onMessage) {
   B = B || (await import('@whiskeysockets/baileys'));
+  lastDir = authDir;
   const makeWASocket = B.makeWASocket || B.default;
   const { state: auth, saveCreds } = await B.useMultiFileAuthState(authDir);
   let version;
-  try { ({ version } = await B.fetchLatestBaileysVersion()); } catch {}
+  // Versão atual do WhatsApp Web (versão velha faz o celular dizer "verifique sua conexão" ao ler o QR)
+  try { const r = await B.fetchLatestWaWebVersion(); if (r?.version?.[2]) version = r.version; } catch {}
+  if (!version) try { ({ version } = await B.fetchLatestBaileysVersion()); } catch {}
+  console.log('WhatsApp Web versão', version?.join('.'));
 
   sock = makeWASocket({
     auth, version,
@@ -144,8 +149,12 @@ async function sendImage(jid, localPath, caption = '') {
   return r.key.id;
 }
 
+// Desconecta e apaga a sessão salva: o sistema gera um QR code novo em seguida
 async function logout() {
-  if (sock) await sock.logout().catch(() => {});
+  if (state.status === 'conectado' && sock) return sock.logout().catch(() => {});
+  if (lastDir) fs.rmSync(lastDir, { recursive: true, force: true });
+  state.qr = null; state.status = 'iniciando';
+  try { sock?.end(new Error('novo QR')); } catch {}
 }
 
 module.exports = { start, sendText, sendImage, logout, state };

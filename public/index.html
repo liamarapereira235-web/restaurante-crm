@@ -172,6 +172,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
       <li>Aponte a câmera para o QR code acima</li></ol>
       O celular continua funcionando. Se você responder um cliente pelo celular, a Clara pausa naquela conversa.</div>
     <button class="bad" id="waLogout" style="display:none;margin-top:10px" onclick="waLogout()">Desconectar este número</button>
+    <button class="sec" id="waNewQr" style="display:none;margin-top:10px" onclick="newQr()">🔄 Gerar novo QR code</button>
   </div>
 </section>
 
@@ -391,9 +392,10 @@ async function loadWa() {
   $('#waStatus').innerHTML = ok ? `<span class="badge on">● Conectado</span> no número +${esc(w.me || '')}` : w.qr ? '📷 Leia o QR code com o celular do restaurante:' : '⏳ Gerando QR code... aguarde alguns segundos.';
   const img = !ok && w.qr ? `<img src="${w.qr}">` : '';
   if ($('#waQr').innerHTML !== img) $('#waQr').innerHTML = img;
-  $('#waHelp').style.display = ok ? 'none' : ''; $('#waLogout').style.display = ok ? '' : 'none';
+  $('#waHelp').style.display = ok ? 'none' : ''; $('#waLogout').style.display = ok ? '' : 'none'; $('#waNewQr').style.display = ok ? 'none' : '';
 }
 async function waLogout() { if (confirm('Desconectar o WhatsApp? A Clara para de responder até ler o QR de novo.')) { await api('/whatsapp/logout', { method: 'POST' }); loadWa(); } }
+async function newQr() { await api('/whatsapp/logout', { method: 'POST' }); toast('🔄 Gerando QR code novo...'); loadWa(); }
 async function loadBHist() {
   const h = await api('/broadcasts');
   $('#bHist').innerHTML = h.map((b) => `<tr><td class="muted">${when(b.created_at)}</td><td>${esc(b.mode === 'text' ? 'Mensagem' : 'Modelo ' + b.content)}</td><td>${b.sent}/${b.total}${b.failed ? ` <span class="badge off">${b.failed} falhas</span>` : ''}</td></tr>`).join('') || '<tr><td class="muted">Nenhum disparo ainda.</td></tr>';
