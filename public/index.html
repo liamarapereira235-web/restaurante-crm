@@ -174,11 +174,20 @@ async function loadConvs() {
     <div><b>${esc(c.name || 'Sem nome')}</b><span class="muted">${esc((c.last_text || '').slice(0, 40))}</span></div>
     <div style="text-align:right"><span class="muted">${when(c.last_message_at)}</span><br>${c.unread ? `<span class="unread">${c.unread}</span>` : ''}</div></div>`).join('') || '<p class="muted">Nenhuma conversa.</p>';
 }
+let lastSig = '';
 async function openConv(id) {
-  const first = cur !== id; cur = id;
+  const first = cur !== id || !$('#msgs'); cur = id;
   const { contact: c, messages, orders } = await api('/conversations/' + id);
-  const draft = $('#reply')?.value || '';
-  $('#chat').innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap">
+  if (cur !== id) return;
+  if (first) {
+    lastSig = '';
+    $('#chat').innerHTML = `<div id="chatHead"></div><div id="msgs"></div>
+      <div class="row"><textarea id="reply" rows="2" placeholder="Escreva uma mensagem (Enter envia)"></textarea><button onclick="sendMsg()">Enviar</button></div>`;
+    $('#reply').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); } };
+  }
+  // Cabeçalho (não mexe na caixa de digitar)
+  if (!document.activeElement?.closest('#chatHead')) {
+    $('#chatHead').innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap">
       <div><b>${esc(c.name || 'Sem nome')}</b> <span class="muted">+${esc(c.phone)}</span><br>
       <span class="badge ${c.ai_enabled ? 'on' : 'off'}">Clara ${c.ai_enabled ? 'atendendo' : 'pausada'}</span>
       <span class="badge">${esc((STAGES.find((s) => s[0] === c.stage) || [, c.stage])[1])}</span></div>
@@ -187,12 +196,17 @@ async function openConv(id) {
         <select onchange="patch({stage:this.value})">${STAGES.map((s) => `<option value="${s[0]}" ${s[0] === c.stage ? 'selected' : ''}>${s[1]}</option>`).join('')}</select>
         ${c.status !== 'finalizado' ? `<button class="sec" onclick="patch({status:'finalizado'})">✔ Finalizar</button>` : `<button class="sec" onclick="patch({status:'entrada'})">Reabrir</button>`}
       </div></div>
-    ${orders[0] ? `<div class="muted" style="margin-top:8px;white-space:pre-wrap">🧾 Último pedido: ${esc(orders[0].items)}\nTotal R$ ${orders[0].total.toFixed(2)} • ${esc(orders[0].address)} • ${esc(orders[0].payment)}${orders[0].notes ? ' • ' + esc(orders[0].notes) : ''} <button class="sec" onclick="printOrder(${orders[0].id})">🖨️ Imprimir</button></div>` : ''}
-    <div id="msgs">${messages.map((m) => `<div class="m ${m.sender === 'sistema' ? 'sistema' : m.direction}">${esc(m.text)}<small>${m.sender} • ${when(m.created_at)}</small></div>`).join('')}</div>
-    <div class="row"><textarea id="reply" rows="2" placeholder="Escreva uma mensagem (Enter envia)"></textarea><button onclick="sendMsg()">Enviar</button></div>`;
-  $('#reply').value = draft;
-  $('#reply').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); } };
-  const box = $('#msgs'); box.scrollTop = box.scrollHeight;
+    ${orders[0] ? `<div class="muted" style="margin-top:8px;white-space:pre-wrap">🧾 Último pedido: ${esc(orders[0].items)}\nTotal R$ ${orders[0].total.toFixed(2)} • ${esc(orders[0].address)} • ${esc(orders[0].payment)}${orders[0].notes ? ' • ' + esc(orders[0].notes) : ''} <button class="sec" onclick="printOrder(${orders[0].id})">🖨️ Imprimir</button></div>` : ''}`;
+  }
+  // Mensagens: só redesenha quando chega algo novo
+  const sig = messages.length + ':' + (messages[messages.length - 1]?.id || 0);
+  if (sig !== lastSig) {
+    const box = $('#msgs');
+    const atBottom = first || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.innerHTML = messages.map((m) => `<div class="m ${m.sender === 'sistema' ? 'sistema' : m.direction}">${esc(m.text)}<small>${m.sender} • ${when(m.created_at)}</small></div>`).join('');
+    if (atBottom) box.scrollTop = box.scrollHeight;
+    lastSig = sig;
+  }
   if (first) loadConvs();
 }
 async function sendMsg() { const t = $('#reply').value.trim(); if (!t) return; $('#reply').value = ''; await api(`/conversations/${cur}/send`, { method: 'POST', body: { text: t } }); openConv(cur); }
@@ -349,9 +363,9 @@ async function init() {
   setInterval(checkPrint, 5000); checkPrint();
   setInterval(loadWa, 3000); loadWa();
   setInterval(() => {
-    if ($('#p-conversas').classList.contains('on')) { loadConvs(); if (cur && !document.activeElement?.matches('#reply')) openConv(cur); }
+    if ($('#p-conversas').classList.contains('on')) { loadConvs(); if (cur) openConv(cur); }
     if ($('#p-pipeline').classList.contains('on')) loadKanban();
-  }, 4000);
+  }, 3000);
 }
 init().catch(() => {});
 </script>
