@@ -94,11 +94,19 @@ function taxaHoje(s) {
 }
 
 // Informações que mudam a cada conversa (data, taxa do dia, nome do cliente)
+function pedidosRegistrados(contact) {
+  const rows = db.prepare(`SELECT * FROM orders WHERE contact_id = ? AND created_at >= datetime('now', '-12 hours') ORDER BY id`).all(contact.id);
+  if (!rows.length) return 'Nenhum pedido registrado para este cliente nas últimas 12 horas.';
+  return rows.map((o) => `#${o.id}: ${o.items.replace(/\n/g, '; ')} | total ${brl(o.total)} | ${o.address} | ${o.payment}`).join('\n');
+}
+
 function contexto(s, contact) {
   const taxa = taxaHoje(s);
   return `Agora: ${hoje().texto} (horário de Brasília). Você já sabe a data: nunca pergunte o dia ao cliente.
 Taxa de entrega HOJE: ${taxa ? brl(taxa) : 'GRÁTIS'}.
-Nome do cliente no WhatsApp: ${contact.name || '(não informado — pergunte o nome junto com o que faltar)'}.`;
+Nome do cliente no WhatsApp: ${contact.name || '(não informado — pergunte o nome junto com o que faltar)'}.
+Pedidos JÁ REGISTRADOS no sistema (fonte da verdade; se um pedido não está aqui, ele NÃO foi registrado):
+${pedidosRegistrados(contact)}`;
 }
 
 function systemPrompt(s) {
@@ -122,6 +130,10 @@ Como atender:
 - Pergunte tudo o que faltar em UMA única mensagem curta. Nunca pergunte o que o cliente já disse.
 - Com tudo em mãos, mande UM resumo curto (itens, taxa de entrega de hoje, total, endereço, pagamento) e pergunte se confirma.
 - Quando o cliente confirmar ("sim", "ok", "pode", "isso", "confirmo"), use registrar_pedido NA HORA, sem nenhuma pergunta nova, e responda que o pedido foi anotado com o total.
+- NUNCA diga que o pedido foi anotado, registrado ou confirmado sem ter usado registrar_pedido e recebido a resposta da ferramenta.
+- Pagamento: "troco pra X" ou "troco para X" significa pagamento em DINHEIRO; anote "Dinheiro, troco para R$ X" e não pergunte de novo. Pix, cartão ou dinheiro: aceite o que o cliente disser sem questionar.
+- Espetos podem ser pedidos inteiros ou MEIO ESPETO (metade do preço). Para outros itens, se o cliente pedir um tamanho que não existe, diga de forma curta como é vendido e ofereça a opção mais próxima.
+- Se o cliente fizer um pedido novo depois de um já registrado, trate como pedido novo (não mexa no anterior).
 - Se o cliente pedir algo que não está disponível hoje, avise e sugira opções do cardápio.
 - Se não souber responder, se houver reclamação ou se o cliente pedir uma pessoa, use transferir_para_atendente e avise que um atendente vai continuar.
 - Se o cliente quiser cancelar, use cancelar_pedido.
@@ -134,8 +146,10 @@ function menuText() {
   let cat = null, out = '';
   for (const i of items) {
     if (i.category !== cat) { cat = i.category; out += `\n${cat}:\n`; }
-    out += `- ${i.name}: R$ ${i.price.toFixed(2).replace('.', ',')}${i.description ? ` (${i.description})` : ''}\n`;
+    const meio = i.category === 'Espetos' ? ` | meio espeto: R$ ${(i.price / 2).toFixed(2).replace('.', ',')}` : '';
+    out += `- ${i.name}: R$ ${i.price.toFixed(2).replace('.', ',')}${meio}${i.description && !/^espeto( inteiro)?$/i.test(i.description) ? ` (${i.description})` : ''}\n`;
   }
+  if (items.some((i) => i.category === 'Espetos')) out += '\nOs ESPETOS também são vendidos como MEIO ESPETO, pela metade do preço do inteiro. No pedido, registre como "Meio espeto de <nome do espeto>".';
   return out.trim();
 }
 
@@ -145,11 +159,15 @@ async function runTool(name, input, contact) {
     case 'consultar_cardapio':
       return menuText();
     case 'registrar_pedido': {
-      const menu = db.prepare('SELECT name, price FROM menu_items WHERE available = 1').all();
+      const menu = db.prepare('SELECT name, price, category FROM menu_items WHERE available = 1').all();
+      const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(espeto|espetos)( de)? /, '').trim();
       let total = 0;
       const lines = input.itens.map((it) => {
-        const m = menu.find((x) => x.name.toLowerCase() === it.nome.toLowerCase());
-        const unit = m ? m.price : Number(it.preco_unitario) || 0;
+        // "Meio espeto de X" = metade do preço do espeto inteiro X
+        const meio = /^(1\/2|½|meio)( espeto)?( de)? /i.exec(it.nome.trim());
+        const base = meio ? it.nome.trim().slice(meio[0].length) : it.nome;
+        const m = menu.find((x) => norm(x.name) === norm(base));
+        const unit = m ? (meio && m.category === 'Espetos' ? m.price / 2 : m.price) : Number(it.preco_unitario) || 0;
         const sub = unit * it.quantidade;
         total += sub;
         return `${it.quantidade}x ${it.nome}${it.observacao ? ` (${it.observacao})` : ''} — R$ ${sub.toFixed(2)}`;
@@ -161,7 +179,7 @@ async function runTool(name, input, contact) {
         .run(contact.id, lines.join('\n'), total, input.endereco, input.forma_pagamento, input.observacoes, fee);
       db.prepare(`UPDATE contacts SET stage = 'dados_coletados', name = CASE WHEN ? <> '' THEN ? ELSE name END WHERE id = ?`)
         .run(input.nome_cliente, input.nome_cliente, contact.id);
-      return `Pedido registrado. Total: R$ ${total.toFixed(2)}${isPickup ? ' (retirada, sem taxa)' : ' (com taxa de entrega)'}.`;
+      return `Pedido registrado. Total: ${brl(total)}${isPickup ? ' (retirada, sem taxa)' : ' (com taxa de entrega)'}.`;
     }
     case 'transferir_para_atendente':
       db.prepare(`UPDATE contacts SET status = 'esperando', ai_enabled = 0 WHERE id = ?`).run(contact.id);
@@ -195,6 +213,8 @@ function buildHistory(contactId) {
 }
 
 // Gera a resposta da Clara para um contato. Retorna o texto a enviar (ou null).
+const FALSO_REGISTRO = /(anotad[oa]|registrad[oa]|anotei|registrei|pedido (foi |está |esta )?(confirmado|realizado|recebido|feito)|já (está|esta) (anotado|registrado|confirmado))/i;
+
 async function reply(contact) {
   const s = getSettings();
   const messages = buildHistory(contact.id);
@@ -202,11 +222,12 @@ async function reply(contact) {
 
   // Calculado UMA vez por resposta: o system não pode mudar entre as chamadas da mesma resposta
   const system = [{ type: 'text', text: systemPrompt(s) }, { type: 'text', text: contexto(s, contact) }];
-  for (let i = 0; i < 6; i++) {
+  let registrou = false, corrigiu = false;
+  for (let i = 0; i < 7; i++) {
     const response = await client.messages.create({
       model: MODEL,
       max_tokens: 16000,
-      output_config: { effort: 'low' },
+      output_config: { effort: 'medium' },
       cache_control: { type: 'ephemeral' },
       system,
       tools,
@@ -220,8 +241,17 @@ async function reply(contact) {
 
     const toolUses = response.content.filter((b) => b.type === 'tool_use');
     if (response.stop_reason !== 'tool_use' || !toolUses.length) {
-      return response.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim() || null;
+      const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim() || null;
+      // Trava: dizer que anotou/registrou sem ter chamado registrar_pedido nesta resposta
+      if (text && !registrou && !corrigiu && FALSO_REGISTRO.test(text)) {
+        corrigiu = true;
+        messages.push({ role: 'assistant', content: response.content });
+        messages.push({ role: 'user', content: '[AVISO DO SISTEMA — não é o cliente] Sua resposta diz que o pedido foi anotado/registrado, mas você NÃO usou registrar_pedido. Se o cliente já confirmou o resumo, use registrar_pedido agora. Se ainda falta confirmação ou informação, reescreva a resposta sem dizer que o pedido foi anotado. Responda só com a mensagem final para o cliente.' });
+        continue;
+      }
+      return text;
     }
+    if (toolUses.some((t) => t.name === 'registrar_pedido')) registrou = true;
 
     messages.push({ role: 'assistant', content: response.content });
     const results = [];
