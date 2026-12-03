@@ -112,6 +112,54 @@ app.post('/webhook', (req, res) => {
   }
 });
 
+// ---------- Impressão automática (programa no computador da impressora) ----------
+let agentSeenAt = 0;
+let printTestPending = false;
+function printKey() {
+  let k = getSettings().print_key;
+  if (!k) {
+    k = crypto.randomBytes(18).toString('hex');
+    db.prepare("INSERT INTO settings (key, value) VALUES ('print_key', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(k);
+  }
+  return k;
+}
+const brl = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
+function dataBR(sqlDate) {
+  return new Date(sqlDate.replace(' ', 'T') + 'Z').toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+function receiptText(o, s) {
+  const L = '-'.repeat(32);
+  return [
+    (s.restaurant_name || '').toUpperCase(), `PEDIDO #${o.id}`, dataBR(o.created_at), L,
+    `CLIENTE: ${o.name || '-'}`, `TEL: ${o.phone || '-'}`, `ENTREGA: ${o.address || '-'}`, L,
+    String(o.items || '').replace(/R\$ (\d+)\.(\d{2})/g, 'R$ $1,$2'), L,
+    `Taxa de entrega: ${o.delivery_fee ? brl(o.delivery_fee) : 'GRÁTIS'}`,
+    `TOTAL: ${brl(o.total)}`, `PAGAMENTO: ${o.payment || '-'}`,
+    o.notes ? `${L}\nOBS: ${o.notes}` : '', L, 'Obrigado!', '', '',
+  ].filter((x) => x !== null).join('\n');
+}
+function printAuth(req, res, next) {
+  const k = req.headers['x-print-key'];
+  if (!k || k !== getSettings().print_key) return res.sendStatus(401);
+  agentSeenAt = Date.now();
+  next();
+}
+app.get('/print/queue', printAuth, (_req, res) => {
+  const s = getSettings();
+  const list = db.prepare(`SELECT o.*, c.name, c.phone FROM orders o JOIN contacts c ON c.id = o.contact_id WHERE o.printed = 0 ORDER BY o.id LIMIT 5`).all()
+    .map((o) => ({ id: String(o.id), text: receiptText(o, s) }));
+  if (printTestPending) {
+    list.unshift({ id: 'teste', text: receiptText({ id: 'TESTE', created_at: new Date().toISOString().slice(0, 19).replace('T', ' '), name: 'Cliente Teste', phone: '5551999999999',
+      address: 'Rua Exemplo, 123 - Centro', items: '1x Picanha — R$ 99.90\n1x Maionese 400g — R$ 16.90', delivery_fee: 6, total: 122.8, payment: 'Pix', notes: 'IMPRESSÃO DE TESTE' }, s) });
+  }
+  res.json(list);
+});
+app.post('/print/done/:id', printAuth, (req, res) => {
+  if (req.params.id === 'teste') printTestPending = false;
+  else db.prepare('UPDATE orders SET printed = 1 WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
+});
+
 // ---------- API do painel ----------
 const api = express.Router();
 api.use(auth);
@@ -170,7 +218,8 @@ api.post('/simulate', (req, res) => {
 
 api.get('/pipeline', (_req, res) => {
   res.json(db.prepare(`SELECT c.id, c.name, c.phone, c.stage, c.ai_enabled, c.last_message_at,
-    (SELECT total FROM orders WHERE contact_id = c.id ORDER BY id DESC LIMIT 1) AS total
+    (SELECT total FROM orders WHERE contact_id = c.id ORDER BY id DESC LIMIT 1) AS total,
+    (SELECT id FROM orders WHERE contact_id = c.id ORDER BY id DESC LIMIT 1) AS order_id
     FROM contacts c WHERE c.status <> 'finalizado' AND c.last_message_at IS NOT NULL ORDER BY c.last_message_at DESC`).all());
 });
 
@@ -213,6 +262,20 @@ const orderSql = `SELECT o.*, c.name, c.phone FROM orders o JOIN contacts c ON c
 api.get('/orders/to-print', (_req, res) => res.json(db.prepare(`${orderSql} WHERE o.printed = 0 ORDER BY o.id`).all()));
 api.get('/orders/:id', (req, res) => res.json(db.prepare(`${orderSql} WHERE o.id = ?`).get(req.params.id) || null));
 api.post('/orders/:id/printed', (req, res) => { db.prepare('UPDATE orders SET printed = 1 WHERE id = ?').run(req.params.id); res.json({ ok: true }); });
+api.post('/orders/:id/reprint', (req, res) => { db.prepare('UPDATE orders SET printed = 0 WHERE id = ?').run(req.params.id); res.json({ ok: true }); });
+api.post('/print-test', (_req, res) => { printTestPending = true; res.json({ ok: true, agentOnline: Date.now() - agentSeenAt < 30000 }); });
+api.get('/print-status', (_req, res) => res.json({ agentOnline: Date.now() - agentSeenAt < 30000 }));
+
+// Baixa o programa de impressão (.bat) já com o endereço e a chave do sistema
+api.get('/print-agent.bat', (req, res) => {
+  const base = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.get('host')}`;
+  const ps = fs.readFileSync(path.join(__dirname, 'print-agent.ps1'), 'utf8').replace('__URL__', base).replace('__KEY__', printKey());
+  const b64 = Buffer.from(ps, 'utf16le').toString('base64');
+  const bat = `@echo off\r\ntitle Impressora de Pedidos - NAO FECHE ESTA JANELA\r\nset SELF=%~f0\r\npowershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${b64}\r\npause\r\n`;
+  res.set('Content-Type', 'application/octet-stream');
+  res.set('Content-Disposition', 'attachment; filename="impressora-pedidos.bat"');
+  res.send(bat);
+});
 
 // Contatos e pedidos
 api.get('/contacts', (_req, res) => res.json(db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM orders WHERE contact_id = c.id) AS orders

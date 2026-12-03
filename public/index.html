@@ -32,7 +32,6 @@ main{flex:1;overflow:auto;padding:20px}.page{display:none}.page.on{display:block
 .col h3{font-size:14px;margin:4px 4px 10px}.lead{background:#fff;border-radius:8px;padding:10px;margin-bottom:8px;cursor:grab;font-size:14px}
 table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;border-bottom:1px solid var(--bd);text-align:left;font-size:14px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-#printFrame{position:absolute;width:0;height:0;border:0}
 #login{position:fixed;inset:0;background:var(--side);display:flex;align-items:center;justify-content:center;z-index:9}
 #login .card{width:320px}
 @media(max-width:800px){body{flex-direction:column}nav{width:auto;display:flex;overflow:auto;padding:8px}nav h1{display:none}#conv{flex-direction:column;height:auto}#convList{width:auto}.grid{grid-template-columns:1fr}}
@@ -50,10 +49,8 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;bord
   <a href="#contatos">👥 Contatos e pedidos</a>
   <a href="#whatsapp">📱 WhatsApp <span id="waDot"></span></a>
   <a href="#config">⚙️ Configurações</a>
-  <label style="color:#cfd7e6;margin:16px 12px;font-size:13px"><input type="checkbox" id="autoPrint" style="width:auto" onchange="setAutoPrint(this.checked)"> 🖨️ Imprimir pedidos automaticamente neste computador</label>
-  <button class="sec" style="margin:0 12px" onclick="printTest()">🖨️ Imprimir teste</button>
+  <a href="#impressora">🖨️ Impressora <span id="prDot"></span></a>
 </nav>
-<iframe id="printFrame"></iframe>
 
 <main>
 <section id="p-conversas" class="page on"><div id="conv">
@@ -118,6 +115,21 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;bord
   </div>
 </section>
 
+<section id="p-impressora" class="page"><h2>Impressão automática dos pedidos</h2>
+  <div class="card" style="max-width:640px">
+    <p id="prStatus" class="muted">Verificando...</p>
+    <h3>Instalar no computador da impressora (uma vez só)</h3>
+    <ol>
+      <li>Deixe a impressora de pedidos como <b>impressora padrão</b> do Windows.</li>
+      <li>Clique em <a href="/api/print-agent.bat" download><button>⬇️ Baixar programa da impressora</button></a></li>
+      <li>Abra o arquivo baixado (<b>impressora-pedidos.bat</b>). Se o Windows avisar, clique em <b>Mais informações → Executar assim mesmo</b>.</li>
+      <li>Vai abrir uma janela preta: deixe aberta (pode minimizar). Ela já fica configurada para abrir sozinha quando o computador ligar.</li>
+    </ol>
+    <button class="sec" onclick="printTest()">🖨️ Imprimir teste</button> <span id="prMsg" class="muted"></span>
+    <p class="muted">Todo pedido confirmado pela Clara sai na impressora em até 5 segundos. Para reimprimir, use o botão 🖨️ na conversa ou em Contatos e pedidos.</p>
+  </div>
+</section>
+
 <section id="p-config" class="page"><h2>Configurações</h2>
   <div class="grid">
   <div class="card"><h3>Restaurante</h3>
@@ -164,7 +176,7 @@ function route() {
   const p = (location.hash || '#conversas').slice(1);
   document.querySelectorAll('.page').forEach((e) => e.classList.toggle('on', e.id === 'p-' + p));
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.hash === '#' + p));
-  ({ whatsapp: loadWa, pipeline: loadKanban, cardapio: loadMenu, disparos: () => { setupBroadcast(); loadBHist(); }, contatos: loadContacts, config: loadSettings })[p]?.();
+  ({ impressora: loadPrinter, whatsapp: loadWa, pipeline: loadKanban, cardapio: loadMenu, disparos: () => { setupBroadcast(); loadBHist(); }, contatos: loadContacts, config: loadSettings })[p]?.();
 }
 window.addEventListener('hashchange', route);
 
@@ -228,7 +240,8 @@ async function loadKanban() {
     return `<div class="col" ondragover="event.preventDefault()" ondrop="drop(event,'${k}')"><h3>${label} <span class="muted">${ls.length}</span></h3>
       ${ls.map((l) => `<div class="lead" draggable="true" ondragstart="event.dataTransfer.setData('id',${l.id})" ondblclick="location.hash='conversas';openConv(${l.id})">
         <b>${esc(l.name || 'Sem nome')}</b><br><span class="muted">📞 ${esc(l.phone)}</span><br>
-        <span class="badge ${l.ai_enabled ? 'on' : 'off'}">${l.ai_enabled ? 'Clara' : 'Humano'}</span> ${l.total ? `<b>R$ ${l.total.toFixed(2)}</b>` : ''}</div>`).join('') || '<p class="muted">Nenhum pedido</p>'}</div>`;
+        <span class="badge ${l.ai_enabled ? 'on' : 'off'}">${l.ai_enabled ? 'Clara' : 'Humano'}</span> ${l.total ? `<b>R$ ${l.total.toFixed(2)}</b>` : ''}
+        ${l.order_id ? `<br><button class="sec" style="margin-top:6px;padding:4px 10px" onclick="event.stopPropagation();printOrder(${l.order_id})">🖨️ Reimprimir</button>` : ''}</div>`).join('') || '<p class="muted">Nenhum pedido</p>'}</div>`;
   }).join('');
 }
 async function drop(e, stage) { await api('/conversations/' + e.dataTransfer.getData('id'), { method: 'PATCH', body: { stage } }); loadKanban(); }
@@ -263,42 +276,16 @@ async function upload(input) {
   return r.file;
 }
 
-// Impressão de pedidos (cupom 80mm)
-let printing = false;
-function setAutoPrint(v) { try { localStorage.setItem('autoPrint', v ? '1' : '0'); } catch {} }
-function receiptHtml(o, s) {
-  const items = esc(o.items).replace(/\n/g, '<br>');
-  return `<html><head><style>@page{size:80mm auto;margin:0}*{color:#000}body{font-family:Arial,Helvetica,sans-serif;font-size:14px;width:72mm;margin:0;padding:2mm 0 6mm;font-weight:600;line-height:1.3;word-wrap:break-word}
-    h2{font-size:20px}h3{font-size:22px}h2,h3{text-align:center;margin:4px 0}hr{border:0;border-top:2px dashed #000;margin:6px 0}.b{font-weight:800;font-size:16px}</style></head><body>
-    <h2>${esc(s.restaurant_name)}</h2><h3>PEDIDO #${o.id}</h3><div style="text-align:center">${when(o.created_at)}</div><hr>
-    <div class="b">CLIENTE: ${esc(o.name || '-')}</div><div>TEL: ${esc(o.phone)}</div>
-    <div class="b">ENTREGA: ${esc(o.address || '-')}</div><hr>
-    <div>${items}</div><hr>
-    ${o.delivery_fee ? `<div>Taxa de entrega: R$ ${Number(o.delivery_fee).toFixed(2)}</div>` : ''}
-    <div class="b">TOTAL: R$ ${Number(o.total).toFixed(2)}</div><div>PAGAMENTO: ${esc(o.payment || '-')}</div>
-    ${o.notes ? `<hr><div>OBS: ${esc(o.notes)}</div>` : ''}<hr><div style="text-align:center">Obrigado!</div></body></html>`;
-}
-async function printOrder(id, auto) {
-  const [o, s] = await Promise.all([api('/orders/' + id), api('/settings')]);
-  if (!o) return;
-  const f = $('#printFrame');
-  f.srcdoc = receiptHtml(o, s);
-  await new Promise((r) => (f.onload = r));
-  f.contentWindow.focus(); f.contentWindow.print();
-  if (auto) await api(`/orders/${id}/printed`, { method: 'POST' });
-}
+// Impressão (feita pelo programa no computador da impressora)
+async function printOrder(id) { await api(`/orders/${id}/reprint`, { method: 'POST' }); alert('Enviado para a impressora.'); }
 async function printTest() {
-  const s = await api('/settings');
-  const f = $('#printFrame');
-  f.srcdoc = receiptHtml({ id: 0, created_at: new Date().toISOString().slice(0, 19).replace('T', ' '), name: 'Cliente Teste', phone: '5551999999999',
-    address: 'Rua Exemplo, 123 - Centro (ref: portão azul)', items: '1x Picanha — R$ 99.90\n1x Maionese 400g — R$ 16.90', delivery_fee: 6, total: 122.8, payment: 'Pix', notes: 'TESTE DE IMPRESSÃO' }, s);
-  await new Promise((r) => (f.onload = r));
-  f.contentWindow.focus(); f.contentWindow.print();
+  const r = await api('/print-test', { method: 'POST' });
+  $('#prMsg').textContent = r.agentOnline ? '✅ Teste enviado, deve sair em alguns segundos.' : '⚠️ Teste na fila, mas o programa da impressora não está ligado.';
 }
-async function checkPrint() {
-  if (printing || !$('#autoPrint').checked) return;
-  printing = true;
-  try { for (const o of await api('/orders/to-print')) await printOrder(o.id, true); } finally { printing = false; }
+async function loadPrinter() {
+  const r = await api('/print-status');
+  $('#prDot').textContent = r.agentOnline ? '🟢' : '🔴';
+  if ($('#p-impressora').classList.contains('on')) $('#prStatus').innerHTML = r.agentOnline ? '✅ <b>Programa da impressora ligado.</b> Os pedidos estão sendo impressos automaticamente.' : '🔴 <b>Programa da impressora desligado.</b> Siga os passos abaixo no computador da impressora.';
 }
 
 // Disparos
@@ -363,8 +350,7 @@ async function init() {
   const m = await api('/meta'); STAGES = m.stages;
   const s = await api('/settings'); $('#brand').textContent = s.restaurant_name;
   $('#login').style.display = 'none'; route(); loadConvs();
-  try { $('#autoPrint').checked = localStorage.getItem('autoPrint') === '1'; } catch {}
-  setInterval(checkPrint, 5000); checkPrint();
+  setInterval(loadPrinter, 5000); loadPrinter();
   setInterval(loadWa, 3000); loadWa();
   setInterval(() => {
     if ($('#p-conversas').classList.contains('on')) { loadConvs(); if (cur) openConv(cur); }
