@@ -2,13 +2,16 @@ require('dotenv').config();
 const express = require('express');
 const crypto = require('crypto');
 const path = require('path');
-const { db, STAGES, getSettings, upsertContact, addMessage } = require('./db');
+const fs = require('fs');
+const { db, STAGES, getSettings, upsertContact, addMessage, UPLOAD_DIR } = require('./db');
 const wa = require('./whatsapp');
 const clara = require('./clara');
 
 const app = express();
-app.use(express.json({ verify: (req, _res, buf) => { req.rawBody = buf; } }));
+app.use(express.json({ limit: '15mb', verify: (req, _res, buf) => { req.rawBody = buf; } }));
 app.use(express.static(path.join(__dirname, 'public')));
+// Fotos ficam públicas porque a Meta precisa baixar a imagem para entregar no WhatsApp
+app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '1h' }));
 
 // ---------- Login ----------
 const SECRET = process.env.SESSION_SECRET || 'dev-secret';
@@ -185,6 +188,24 @@ api.post('/menu/all', (req, res) => {
 });
 api.get('/menu/text', (_req, res) => res.json({ text: clara.menuText() }));
 
+// Upload de foto (enviada pelo navegador em base64)
+api.post('/upload', (req, res) => {
+  const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(req.body.data || '');
+  if (!m) return res.status(400).json({ error: 'Envie uma imagem JPG ou PNG' });
+  if (m[1] === 'webp') return res.status(400).json({ error: 'O WhatsApp não aceita WEBP. Use JPG ou PNG.' });
+  const file = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${m[1] === 'jpeg' ? 'jpg' : 'png'}`;
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 5 * 1024 * 1024) return res.status(400).json({ error: 'Imagem maior que 5 MB' });
+  fs.writeFileSync(path.join(UPLOAD_DIR, file), buf);
+  res.json({ file, url: '/uploads/' + file });
+});
+
+// Impressão de pedidos
+const orderSql = `SELECT o.*, c.name, c.phone FROM orders o JOIN contacts c ON c.id = o.contact_id`;
+api.get('/orders/to-print', (_req, res) => res.json(db.prepare(`${orderSql} WHERE o.printed = 0 ORDER BY o.id`).all()));
+api.get('/orders/:id', (req, res) => res.json(db.prepare(`${orderSql} WHERE o.id = ?`).get(req.params.id) || null));
+api.post('/orders/:id/printed', (req, res) => { db.prepare('UPDATE orders SET printed = 1 WHERE id = ?').run(req.params.id); res.json({ ok: true }); });
+
 // Contatos e pedidos
 api.get('/contacts', (_req, res) => res.json(db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM orders WHERE contact_id = c.id) AS orders
   FROM contacts c ORDER BY c.last_message_at DESC`).all()));
@@ -193,14 +214,15 @@ api.get('/orders', (_req, res) => res.json(db.prepare(`SELECT o.*, c.name, c.pho
 
 // Disparo em massa
 api.post('/broadcast', async (req, res) => {
-  const { mode, text, template, language, use_name, only_recent } = req.body;
+  const { mode, text, template, language, use_name, only_recent, image } = req.body;
+  const imageLink = image ? clara.publicUrl('/uploads/' + image) : null;
   let contacts = db.prepare('SELECT * FROM contacts WHERE opt_out = 0').all();
   if (mode === 'text' || only_recent) {
     // Mensagem livre só é permitida pela Meta para quem falou com você nas últimas 24h
     contacts = contacts.filter((c) => c.last_inbound_at && Date.now() - Date.parse(c.last_inbound_at + 'Z') < 24 * 3600e3);
   }
-  const info = db.prepare('INSERT INTO broadcasts (mode, content, total) VALUES (?, ?, ?)')
-    .run(mode, mode === 'text' ? text : template, contacts.length);
+  const info = db.prepare('INSERT INTO broadcasts (mode, content, total, image) VALUES (?, ?, ?, ?)')
+    .run(mode, mode === 'text' ? text : template, contacts.length, image || null);
   const bid = info.lastInsertRowid;
   res.json({ ok: true, total: contacts.length, id: Number(bid) });
 
@@ -208,11 +230,11 @@ api.post('/broadcast', async (req, res) => {
     try {
       const firstName = (c.name || 'cliente').split(' ')[0];
       if (mode === 'text') {
-        const body = text.replaceAll('{nome}', firstName);
-        const id = await wa.sendText(c.phone, body);
-        addMessage(c.id, 'out', 'atendente', body, id);
+        const body = (text || '').replaceAll('{nome}', firstName);
+        const id = imageLink ? await wa.sendImage(c.phone, imageLink, body) : await wa.sendText(c.phone, body);
+        addMessage(c.id, 'out', 'atendente', (imageLink ? '[📷 foto] ' : '') + body, id);
       } else {
-        const id = await wa.sendTemplate(c.phone, template, language, use_name ? [firstName] : []);
+        const id = await wa.sendTemplate(c.phone, template, language, use_name ? [firstName] : [], imageLink);
         addMessage(c.id, 'out', 'sistema', `[disparo do modelo "${template}"]`, id);
       }
       db.prepare('UPDATE broadcasts SET sent = sent + 1 WHERE id = ?').run(bid);

@@ -1,7 +1,11 @@
 const { DatabaseSync } = require('node:sqlite');
 const path = require('path');
 
-const db = new DatabaseSync(process.env.DB_PATH || path.join(__dirname, 'data.db'));
+const fs = require('fs');
+const DB_FILE = process.env.DB_PATH || path.join(__dirname, 'data.db');
+const UPLOAD_DIR = path.join(path.dirname(DB_FILE), 'uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+const db = new DatabaseSync(DB_FILE);
 db.exec(`
 PRAGMA journal_mode = WAL;
 CREATE TABLE IF NOT EXISTS contacts (
@@ -62,7 +66,14 @@ const STAGES = [
   ['cancelamento', 'Cliente deseja cancelar'],
 ];
 
+// Migrações simples
+try { db.exec('ALTER TABLE orders ADD COLUMN printed INTEGER DEFAULT 0'); db.exec('UPDATE orders SET printed = 1'); } catch {}
+try { db.exec('ALTER TABLE orders ADD COLUMN delivery_fee REAL DEFAULT 0'); } catch {}
+try { db.exec('ALTER TABLE broadcasts ADD COLUMN image TEXT'); } catch {}
+
 const DEFAULT_SETTINGS = {
+  menu_photo: '',
+  menu_caption: 'Cardápio de hoje 😋 É só responder aqui para pedir!',
   restaurant_name: 'Meu Restaurante',
   hours: 'Segunda a sábado, das 11h às 14h',
   delivery_fee: '5',
@@ -101,4 +112,4 @@ function addMessage(contactId, direction, sender, text, waId = null) {
   }
 }
 
-module.exports = { db, STAGES, getSettings, upsertContact, addMessage };
+module.exports = { UPLOAD_DIR, db, STAGES, getSettings, upsertContact, addMessage };
