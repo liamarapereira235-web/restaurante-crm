@@ -24,7 +24,7 @@ const tools = [
   },
   {
     name: 'registrar_pedido',
-    description: 'Registra o pedido quando o cliente CONFIRMAR itens, endereço e forma de pagamento. Use os nomes exatos do cardápio.',
+    description: 'Registra o pedido assim que tiver itens, nome, endereço (ou retirada) e forma de pagamento. Não precisa de confirmação do cliente. Use os nomes exatos do cardápio.',
     strict: true,
     input_schema: {
       type: 'object',
@@ -47,8 +47,9 @@ const tools = [
         endereco: { type: 'string', description: 'Endereço completo, ou "retirada" se o cliente for buscar' },
         forma_pagamento: { type: 'string' },
         observacoes: { type: 'string' },
+        corrige_pedido_anterior: { type: 'boolean', description: 'true se este pedido é a correção de um pedido já registrado desta conversa (o novo substitui o anterior)' },
       },
-      required: ['nome_cliente', 'itens', 'endereco', 'forma_pagamento', 'observacoes'],
+      required: ['nome_cliente', 'itens', 'endereco', 'forma_pagamento', 'observacoes', 'corrige_pedido_anterior'],
       additionalProperties: false,
     },
   },
@@ -104,7 +105,7 @@ function contexto(s, contact) {
   const taxa = taxaHoje(s);
   return `Agora: ${hoje().texto} (horário de Brasília). Você já sabe a data: nunca pergunte o dia ao cliente.
 Taxa de entrega HOJE: ${taxa ? brl(taxa) : 'GRÁTIS'}.
-Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Pergunte o nome do cliente para o pedido (junto com o que faltar, na mesma mensagem, para não fazer perguntas a mais) e use o nome que ele responder em nome_cliente. Se ele já disse o nome nesta conversa, não pergunte de novo.
+Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Peça o nome junto com o que faltar (uma vez só) e use em nome_cliente. Se o cliente já disse o nome nesta conversa, não pergunte de novo.
 Pedidos JÁ REGISTRADOS no sistema (fonte da verdade; se um pedido não está aqui, ele NÃO foi registrado):
 ${pedidosRegistrados(contact)}`;
 }
@@ -122,16 +123,15 @@ Como atender:
 - Escreva como no WhatsApp: mensagens curtas, português do Brasil, tom caloroso, no máximo 1 ou 2 emojis.
 - Formatação do WhatsApp: para negrito use *um asterisco* (nunca **dois**), não use # nem títulos markdown. Listas com hífen ou emoji.
 - Preços com vírgula: R$ 72,90.
-- Mensagens que começam com 🎤 são áudios do cliente transcritos automaticamente; podem ter pequenos erros de transcrição. Se algo ficar ambíguo (item, quantidade ou endereço), confirme com o cliente.
+- Mensagens que começam com 🎤 são áudios do cliente transcritos automaticamente; podem ter pequenos erros. Interprete pelo contexto e pelo cardápio; só pergunte se for impossível entender.
 - Quando o cliente pedir o cardápio, liste os itens disponíveis hoje com os preços.
 - Consulte o cardápio com a ferramenta antes de citar itens ou preços. Nunca invente itens, preços ou prazos.
-- Seja rápido e faça o MÍNIMO de perguntas. Para fechar o pedido você só precisa de: itens e quantidades, endereço (rua, número e bairro) ou retirada, e forma de pagamento.
-- Sempre pergunte o nome do cliente para o pedido (uma vez só, junto com o que faltar). Não peça ponto de referência (se o cliente mandar, coloque em observações).
-- Pergunte tudo o que faltar em UMA única mensagem curta. Nunca pergunte o que o cliente já disse.
-- Com tudo em mãos, mande UM resumo curto (itens, taxa de entrega de hoje, total, endereço, pagamento) e pergunte se confirma.
-- Quando o cliente confirmar ("sim", "ok", "pode", "isso", "confirmo"), use registrar_pedido NA HORA, sem nenhuma pergunta nova, e responda que o pedido foi anotado com o total.
-- NUNCA diga que o pedido foi anotado, registrado ou confirmado sem ter usado registrar_pedido e recebido a resposta da ferramenta.
-- Pagamento: "troco pra X" ou "troco para X" significa pagamento em DINHEIRO; anote "Dinheiro, troco para R$ X" e não pergunte de novo. Pix, cartão ou dinheiro: aceite o que o cliente disser sem questionar.
+- SEJA DIRETA, SEM ENROLAÇÃO. Para fechar o pedido você só precisa de: itens, nome, endereço (ou retirada) e forma de pagamento.
+- Se faltar alguma dessas coisas, peça TUDO o que falta em UMA única mensagem curta. Nunca pergunte o que o cliente já disse. Não peça ponto de referência, complemento, CEP nem troco.
+- NÃO peça confirmação. Assim que tiver itens, nome, endereço/retirada e pagamento, use registrar_pedido NA HORA e responda numa única mensagem: pedido anotado + resumo curto (itens, taxa, total, endereço, pagamento) + "se quiser mudar algo é só falar".
+- Se depois o cliente pedir para mudar algo do pedido, registre o pedido completo corrigido com registrar_pedido e corrige_pedido_anterior = true, sem perguntas extras.
+- NUNCA diga que o pedido foi anotado ou registrado sem ter usado registrar_pedido e recebido a resposta da ferramenta.
+- Pagamento: "troco pra X" significa DINHEIRO; anote "Dinheiro, troco para R$ X". Pix, cartão ou dinheiro: aceite o que o cliente disser sem questionar.
 - Espetos podem ser pedidos inteiros ou MEIO ESPETO (metade do preço). Para outros itens, se o cliente pedir um tamanho que não existe, diga de forma curta como é vendido e ofereça a opção mais próxima.
 - Se o cliente fizer um pedido novo depois de um já registrado, trate como pedido novo (não mexa no anterior).
 - Se o cliente pedir algo que não está disponível hoje, avise e sugira opções do cardápio.
@@ -175,6 +175,10 @@ async function runTool(name, input, contact) {
       const isPickup = /retir/i.test(input.endereco);
       const fee = isPickup ? 0 : taxaHoje(s);
       total += fee;
+      if (input.corrige_pedido_anterior) {
+        const prev = db.prepare("SELECT id FROM orders WHERE contact_id = ? AND created_at >= datetime('now', '-12 hours') ORDER BY id DESC LIMIT 1").get(contact.id);
+        if (prev) input.observacoes = `PEDIDO CORRIGIDO - SUBSTITUI O #${prev.id}${input.observacoes ? '. ' + input.observacoes : ''}`;
+      }
       db.prepare('INSERT INTO orders (contact_id, items, total, address, payment, notes, delivery_fee) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(contact.id, lines.join('\n'), total, input.endereco, input.forma_pagamento, input.observacoes, fee);
       db.prepare(`UPDATE contacts SET stage = 'dados_coletados', name = CASE WHEN ? <> '' THEN ? ELSE name END WHERE id = ?`)
@@ -246,7 +250,7 @@ async function reply(contact) {
       if (text && !registrou && !corrigiu && FALSO_REGISTRO.test(text)) {
         corrigiu = true;
         messages.push({ role: 'assistant', content: response.content });
-        messages.push({ role: 'user', content: '[AVISO DO SISTEMA — não é o cliente] Sua resposta diz que o pedido foi anotado/registrado, mas você NÃO usou registrar_pedido. Se o cliente já confirmou o resumo, use registrar_pedido agora. Se ainda falta confirmação ou informação, reescreva a resposta sem dizer que o pedido foi anotado. Responda só com a mensagem final para o cliente.' });
+        messages.push({ role: 'user', content: '[AVISO DO SISTEMA — não é o cliente] Sua resposta diz que o pedido foi anotado/registrado, mas você NÃO usou registrar_pedido. Se já tem itens, nome, endereço e pagamento, use registrar_pedido agora. Se ainda falta informação, reescreva a resposta sem dizer que o pedido foi anotado. Responda só com a mensagem final para o cliente.' });
         continue;
       }
       return text;
