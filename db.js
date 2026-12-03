@@ -1,0 +1,104 @@
+const { DatabaseSync } = require('node:sqlite');
+const path = require('path');
+
+const db = new DatabaseSync(process.env.DB_PATH || path.join(__dirname, 'data.db'));
+db.exec(`
+PRAGMA journal_mode = WAL;
+CREATE TABLE IF NOT EXISTS contacts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone TEXT UNIQUE NOT NULL,
+  name TEXT DEFAULT '',
+  status TEXT DEFAULT 'entrada',          -- entrada | esperando | finalizado
+  stage TEXT DEFAULT 'em_atendimento',
+  ai_enabled INTEGER DEFAULT 1,
+  unread INTEGER DEFAULT 0,
+  opt_out INTEGER DEFAULT 0,
+  last_message_at TEXT,
+  last_inbound_at TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  contact_id INTEGER NOT NULL,
+  direction TEXT NOT NULL,                -- in | out
+  sender TEXT NOT NULL,                   -- cliente | clara | atendente | sistema
+  text TEXT NOT NULL,
+  wa_id TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_msg_contact ON messages(contact_id, id);
+CREATE TABLE IF NOT EXISTS menu_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  category TEXT DEFAULT 'Pratos',
+  price REAL DEFAULT 0,
+  available INTEGER DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  contact_id INTEGER NOT NULL,
+  items TEXT NOT NULL,
+  total REAL DEFAULT 0,
+  address TEXT DEFAULT '',
+  payment TEXT DEFAULT '',
+  notes TEXT DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS broadcasts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  mode TEXT, content TEXT, total INTEGER, sent INTEGER DEFAULT 0, failed INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+`);
+
+const STAGES = [
+  ['em_atendimento', 'Em atendimento'],
+  ['dados_coletados', 'Dados coletados'],
+  ['preparando', 'Pedido sendo preparado'],
+  ['saiu_entrega', 'Pedido saiu para entrega'],
+  ['entregue', 'Entregue'],
+  ['cancelamento', 'Cliente deseja cancelar'],
+];
+
+const DEFAULT_SETTINGS = {
+  restaurant_name: 'Meu Restaurante',
+  hours: 'Segunda a sábado, das 11h às 14h',
+  delivery_fee: '5',
+  payment_methods: 'Pix, dinheiro, cartão na entrega',
+  delivery_area: '',
+  extra_instructions: '',
+  ai_global: '1',
+  msg_preparando: 'Seu pedido já está sendo preparado! 🍽️',
+  msg_saiu_entrega: 'Seu pedido saiu para entrega! 🛵 Logo chega aí.',
+  msg_entregue: '',
+};
+const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
+for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) ins.run(k, v);
+
+function getSettings() {
+  const out = {};
+  for (const r of db.prepare('SELECT key, value FROM settings').all()) out[r.key] = r.value;
+  return out;
+}
+
+function upsertContact(phone, name) {
+  db.prepare('INSERT OR IGNORE INTO contacts (phone, name) VALUES (?, ?)').run(phone, name || '');
+  const c = db.prepare('SELECT * FROM contacts WHERE phone = ?').get(phone);
+  if (name && !c.name) db.prepare('UPDATE contacts SET name = ? WHERE id = ?').run(name, c.id);
+  return db.prepare('SELECT * FROM contacts WHERE id = ?').get(c.id);
+}
+
+function addMessage(contactId, direction, sender, text, waId = null) {
+  db.prepare('INSERT INTO messages (contact_id, direction, sender, text, wa_id) VALUES (?, ?, ?, ?, ?)')
+    .run(contactId, direction, sender, text, waId);
+  if (direction === 'in') {
+    db.prepare(`UPDATE contacts SET last_message_at = datetime('now'), last_inbound_at = datetime('now'),
+      unread = unread + 1, status = CASE WHEN status = 'finalizado' THEN 'entrada' ELSE status END WHERE id = ?`).run(contactId);
+  } else {
+    db.prepare(`UPDATE contacts SET last_message_at = datetime('now') WHERE id = ?`).run(contactId);
+  }
+}
+
+module.exports = { db, STAGES, getSettings, upsertContact, addMessage };

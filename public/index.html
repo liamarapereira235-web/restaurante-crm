@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM do Restaurante</title>
+<style>
+:root{--bg:#f4f6f9;--side:#1f2a3c;--side2:#2b3a52;--card:#fff;--txt:#1d2433;--mut:#6b7385;--pri:#14a3b8;--ok:#1aa260;--warn:#e8a317;--bad:#d64545;--bd:#e3e7ee}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt);height:100vh;display:flex}
+button{cursor:pointer;border:0;border-radius:8px;padding:8px 14px;background:var(--pri);color:#fff;font:inherit}
+button.sec{background:#e9edf3;color:var(--txt)}button.bad{background:var(--bad)}
+input,textarea,select{font:inherit;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;width:100%;background:#fff}
+textarea{resize:vertical}label{font-size:13px;color:var(--mut);display:block;margin:10px 0 4px}
+nav{width:220px;background:linear-gradient(var(--side),var(--side2));color:#cfd7e6;padding:18px 12px;flex-shrink:0}
+nav h1{font-size:18px;color:#fff;margin:0 8px 22px}nav a{display:block;padding:10px 12px;border-radius:8px;color:inherit;text-decoration:none;margin-bottom:4px}
+nav a.on,nav a:hover{background:rgba(255,255,255,.1);color:#fff}
+main{flex:1;overflow:auto;padding:20px}.page{display:none}.page.on{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px}
+.row{display:flex;gap:10px;align-items:center}.muted{color:var(--mut);font-size:13px}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:#e9edf3}
+.badge.on{background:#d7f3e3;color:#0c7a43}.badge.off{background:#fde3e3;color:#a12a2a}
+#conv{display:flex;gap:16px;height:calc(100vh - 40px)}
+#convList{width:330px;display:flex;flex-direction:column}.tabs{display:flex;border-bottom:1px solid var(--bd);margin:10px 0}
+.tabs div{flex:1;text-align:center;padding:8px;cursor:pointer;color:var(--mut)}.tabs div.on{color:var(--pri);border-bottom:2px solid var(--pri)}
+#items{overflow:auto;flex:1}.item{padding:10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+.item:hover,.item.on{background:#eef7f9}.item b{display:block}.unread{background:var(--pri);color:#fff;border-radius:99px;padding:0 7px;font-size:12px}
+#chat{flex:1;display:flex;flex-direction:column}#msgs{flex:1;overflow:auto;padding:10px;background:#eef1f5;border-radius:10px;margin:10px 0}
+.m{max-width:70%;padding:8px 12px;border-radius:10px;margin:6px 0;white-space:pre-wrap;word-wrap:break-word}
+.m.in{background:#fff}.m.out{background:#d9f5ee;margin-left:auto}.m.sistema{background:#fff4d6;margin:6px auto;font-size:13px}
+.m small{display:block;color:var(--mut);font-size:11px;margin-top:4px}
+#kanban{display:flex;gap:12px;overflow:auto;padding-bottom:10px}.col{min-width:240px;background:#e9edf3;border-radius:12px;padding:10px}
+.col h3{font-size:14px;margin:4px 4px 10px}.lead{background:#fff;border-radius:8px;padding:10px;margin-bottom:8px;cursor:grab;font-size:14px}
+table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;border-bottom:1px solid var(--bd);text-align:left;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#login{position:fixed;inset:0;background:var(--side);display:flex;align-items:center;justify-content:center;z-index:9}
+#login .card{width:320px}
+@media(max-width:800px){body{flex-direction:column}nav{width:auto;display:flex;overflow:auto;padding:8px}nav h1{display:none}#conv{flex-direction:column;height:auto}#convList{width:auto}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="login"><div class="card"><h2>Entrar</h2><label>Senha</label><input id="pw" type="password"><br><br><button onclick="login()">Entrar</button><p id="loginErr" class="muted"></p></div></div>
+
+<nav>
+  <h1 id="brand">CRM</h1>
+  <a href="#conversas" class="on">💬 Conversas</a>
+  <a href="#pipeline">📋 Funil de pedidos</a>
+  <a href="#cardapio">🍽️ Cardápio do dia</a>
+  <a href="#disparos">📣 Disparos</a>
+  <a href="#contatos">👥 Contatos e pedidos</a>
+  <a href="#config">⚙️ Configurações</a>
+</nav>
+
+<main>
+<section id="p-conversas" class="page on"><div id="conv">
+  <div id="convList" class="card">
+    <input id="search" placeholder="Buscar conversa..." oninput="loadConvs()">
+    <div class="tabs" id="convTabs"><div data-s="entrada" class="on">Entrada</div><div data-s="esperando">Esperando</div><div data-s="finalizado">Finalizado</div></div>
+    <div id="items"></div>
+    <details><summary class="muted">🧪 Simular cliente (testar a Clara)</summary>
+      <input id="simPhone" placeholder="Telefone ex: 5511999999999"><input id="simName" placeholder="Nome" style="margin-top:6px">
+      <div class="row" style="margin-top:6px"><input id="simText" placeholder="Mensagem do cliente"><button onclick="simulate()">Enviar</button></div>
+    </details>
+  </div>
+  <div id="chat" class="card"><p class="muted">Selecione uma conversa.</p></div>
+</div></section>
+
+<section id="p-pipeline" class="page"><h2>Funil de pedidos</h2><p class="muted">Arraste os cartões entre as colunas. Ao mover para algumas etapas o cliente recebe um aviso automático (veja em Configurações).</p><div id="kanban"></div></section>
+
+<section id="p-cardapio" class="page"><h2>Cardápio do dia</h2>
+  <div class="card">
+    <div class="row"><button onclick="setAll(1)">Marcar tudo disponível</button><button class="sec" onclick="setAll(0)">Desmarcar tudo</button><span class="muted">Ligue só o que tem hoje. A Clara só oferece o que estiver disponível.</span></div><br>
+    <table><thead><tr><th>Hoje</th><th>Item</th><th>Descrição</th><th>Categoria</th><th>Preço (R$)</th><th></th></tr></thead><tbody id="menuBody"></tbody></table>
+    <h3>Adicionar item</h3>
+    <div class="row"><input id="nName" placeholder="Nome"><input id="nDesc" placeholder="Descrição"><input id="nCat" placeholder="Categoria" value="Pratos"><input id="nPrice" type="number" step="0.01" placeholder="Preço"><button onclick="addItem()">Adicionar</button></div>
+  </div>
+</section>
+
+<section id="p-disparos" class="page"><h2>Disparo para todos os clientes</h2>
+  <div class="grid">
+  <div class="card">
+    <label>Tipo</label>
+    <select id="bMode" onchange="bModeChange()"><option value="template">Modelo aprovado (todos os contatos)</option><option value="text">Texto livre (só quem falou nas últimas 24h)</option></select>
+    <div id="bTpl"><label>Nome do modelo (template) aprovado na Meta</label><input id="bTemplate" placeholder="ex: cardapio_do_dia">
+      <label>Idioma</label><input id="bLang" value="pt_BR">
+      <label><input type="checkbox" id="bUseName" style="width:auto"> O modelo tem {{1}} = primeiro nome do cliente</label></div>
+    <div id="bTxt" style="display:none"><label>Mensagem (use {nome} para o primeiro nome)</label><textarea id="bText" rows="6"></textarea>
+      <button class="sec" onclick="fillMenu()">Inserir cardápio de hoje</button></div><br>
+    <button onclick="sendBroadcast()">Enviar disparo</button>
+    <p class="muted">Regra do WhatsApp: para falar com quem não mandou mensagem nas últimas 24h é obrigatório usar um modelo aprovado no Meta Business. Clientes que respondem "SAIR" deixam de receber.</p>
+  </div>
+  <div class="card"><h3>Histórico</h3><table><tbody id="bHist"></tbody></table></div>
+  </div>
+</section>
+
+<section id="p-contatos" class="page"><h2>Contatos</h2><table><thead><tr><th>Nome</th><th>Telefone</th><th>Pedidos</th><th>Última mensagem</th><th>Disparos</th></tr></thead><tbody id="ctBody"></tbody></table>
+<h2>Últimos pedidos</h2><table><thead><tr><th>#</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Endereço</th><th>Pagamento</th><th>Data</th></tr></thead><tbody id="orBody"></tbody></table></section>
+
+<section id="p-config" class="page"><h2>Configurações</h2>
+  <div class="grid">
+  <div class="card"><h3>Restaurante</h3>
+    <label>Nome</label><input data-k="restaurant_name"><label>Horário de funcionamento</label><input data-k="hours">
+    <label>Taxa de entrega (R$)</label><input data-k="delivery_fee"><label>Formas de pagamento</label><input data-k="payment_methods">
+    <label>Área de entrega</label><input data-k="delivery_area">
+  </div>
+  <div class="card"><h3>Agente Clara (IA)</h3>
+    <label><input type="checkbox" id="aiGlobal" style="width:auto"> Clara ligada (responde automaticamente)</label>
+    <label>Instruções extras para a Clara (promoções, regras, jeito de falar...)</label><textarea data-k="extra_instructions" rows="8"></textarea>
+    <h3>Avisos automáticos do funil</h3>
+    <label>Ao mover para "Pedido sendo preparado"</label><input data-k="msg_preparando">
+    <label>Ao mover para "Saiu para entrega"</label><input data-k="msg_saiu_entrega">
+    <label>Ao mover para "Entregue"</label><input data-k="msg_entregue">
+  </div>
+  </div><br><button onclick="saveSettings()">Salvar configurações</button> <span id="cfgOk" class="muted"></span>
+  <p class="muted" id="status"></p>
+  <button class="sec" onclick="logout()">Sair</button>
+</section>
+</main>
+
+<script>
+let STAGES = [], cur = null, curStatus = 'entrada';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const when = (d) => d ? new Date(d.replace(' ', 'T') + 'Z').toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+async function api(url, opt = {}) {
+  const r = await fetch('/api' + url, { headers: { 'Content-Type': 'application/json' }, ...opt, body: opt.body ? JSON.stringify(opt.body) : undefined });
+  if (r.status === 401) { $('#login').style.display = 'flex'; throw new Error('login'); }
+  return r.json();
+}
+async function login() {
+  const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('#pw').value }) });
+  if (r.ok) { $('#login').style.display = 'none'; init(); } else $('#loginErr').textContent = 'Senha incorreta';
+}
+$('#pw').addEventListener('keydown', (e) => e.key === 'Enter' && login());
+async function logout() { await fetch('/api/logout', { method: 'POST' }); location.reload(); }
+
+function route() {
+  const p = (location.hash || '#conversas').slice(1);
+  document.querySelectorAll('.page').forEach((e) => e.classList.toggle('on', e.id === 'p-' + p));
+  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.hash === '#' + p));
+  ({ pipeline: loadKanban, cardapio: loadMenu, disparos: loadBHist, contatos: loadContacts, config: loadSettings })[p]?.();
+}
+window.addEventListener('hashchange', route);
+
+// Conversas
+document.querySelectorAll('#convTabs div').forEach((t) => t.onclick = () => {
+  curStatus = t.dataset.s; document.querySelectorAll('#convTabs div').forEach((x) => x.classList.toggle('on', x === t)); loadConvs();
+});
+async function loadConvs() {
+  const list = await api(`/conversations?status=${curStatus}&q=${encodeURIComponent($('#search').value)}`);
+  $('#items').innerHTML = list.map((c) => `<div class="item ${cur === c.id ? 'on' : ''}" onclick="openConv(${c.id})">
+    <div><b>${esc(c.name || 'Sem nome')}</b><span class="muted">${esc((c.last_text || '').slice(0, 40))}</span></div>
+    <div style="text-align:right"><span class="muted">${when(c.last_message_at)}</span><br>${c.unread ? `<span class="unread">${c.unread}</span>` : ''}</div></div>`).join('') || '<p class="muted">Nenhuma conversa.</p>';
+}
+async function openConv(id) {
+  const first = cur !== id; cur = id;
+  const { contact: c, messages, orders } = await api('/conversations/' + id);
+  const draft = $('#reply')?.value || '';
+  $('#chat').innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap">
+      <div><b>${esc(c.name || 'Sem nome')}</b> <span class="muted">+${esc(c.phone)}</span><br>
+      <span class="badge ${c.ai_enabled ? 'on' : 'off'}">Clara ${c.ai_enabled ? 'atendendo' : 'pausada'}</span>
+      <span class="badge">${esc((STAGES.find((s) => s[0] === c.stage) || [, c.stage])[1])}</span></div>
+      <div class="row">
+        <button class="sec" onclick="patch({ai_enabled:${c.ai_enabled ? 0 : 1}})">${c.ai_enabled ? '✋ Assumir atendimento' : '🤖 Devolver para Clara'}</button>
+        <select onchange="patch({stage:this.value})">${STAGES.map((s) => `<option value="${s[0]}" ${s[0] === c.stage ? 'selected' : ''}>${s[1]}</option>`).join('')}</select>
+        ${c.status !== 'finalizado' ? `<button class="sec" onclick="patch({status:'finalizado'})">✔ Finalizar</button>` : `<button class="sec" onclick="patch({status:'entrada'})">Reabrir</button>`}
+      </div></div>
+    ${orders[0] ? `<div class="muted" style="margin-top:8px;white-space:pre-wrap">🧾 Último pedido: ${esc(orders[0].items)}\nTotal R$ ${orders[0].total.toFixed(2)} • ${esc(orders[0].address)} • ${esc(orders[0].payment)}${orders[0].notes ? ' • ' + esc(orders[0].notes) : ''}</div>` : ''}
+    <div id="msgs">${messages.map((m) => `<div class="m ${m.sender === 'sistema' ? 'sistema' : m.direction}">${esc(m.text)}<small>${m.sender} • ${when(m.created_at)}</small></div>`).join('')}</div>
+    <div class="row"><textarea id="reply" rows="2" placeholder="Escreva uma mensagem (Enter envia)"></textarea><button onclick="sendMsg()">Enviar</button></div>`;
+  $('#reply').value = draft;
+  $('#reply').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); } };
+  const box = $('#msgs'); box.scrollTop = box.scrollHeight;
+  if (first) loadConvs();
+}
+async function sendMsg() { const t = $('#reply').value.trim(); if (!t) return; $('#reply').value = ''; await api(`/conversations/${cur}/send`, { method: 'POST', body: { text: t } }); openConv(cur); }
+async function patch(body) { await api('/conversations/' + cur, { method: 'PATCH', body }); openConv(cur); loadConvs(); }
+async function simulate() {
+  await api('/simulate', { method: 'POST', body: { phone: $('#simPhone').value, name: $('#simName').value, text: $('#simText').value } });
+  $('#simText').value = ''; loadConvs();
+}
+
+// Funil
+async function loadKanban() {
+  const leads = await api('/pipeline');
+  $('#kanban').innerHTML = STAGES.map(([k, label]) => {
+    const ls = leads.filter((l) => l.stage === k);
+    return `<div class="col" ondragover="event.preventDefault()" ondrop="drop(event,'${k}')"><h3>${label} <span class="muted">${ls.length}</span></h3>
+      ${ls.map((l) => `<div class="lead" draggable="true" ondragstart="event.dataTransfer.setData('id',${l.id})" ondblclick="location.hash='conversas';openConv(${l.id})">
+        <b>${esc(l.name || 'Sem nome')}</b><br><span class="muted">📞 ${esc(l.phone)}</span><br>
+        <span class="badge ${l.ai_enabled ? 'on' : 'off'}">${l.ai_enabled ? 'Clara' : 'Humano'}</span> ${l.total ? `<b>R$ ${l.total.toFixed(2)}</b>` : ''}</div>`).join('') || '<p class="muted">Nenhum pedido</p>'}</div>`;
+  }).join('');
+}
+async function drop(e, stage) { await api('/conversations/' + e.dataTransfer.getData('id'), { method: 'PATCH', body: { stage } }); loadKanban(); }
+
+// Cardápio
+async function loadMenu() {
+  const items = await api('/menu');
+  $('#menuBody').innerHTML = items.map((i) => `<tr data-id="${i.id}">
+    <td><input type="checkbox" ${i.available ? 'checked' : ''} onchange="saveItem(${i.id})" style="width:auto"></td>
+    <td><input value="${esc(i.name)}" onchange="saveItem(${i.id})"></td><td><input value="${esc(i.description)}" onchange="saveItem(${i.id})"></td>
+    <td><input value="${esc(i.category)}" onchange="saveItem(${i.id})"></td><td><input type="number" step="0.01" value="${i.price}" onchange="saveItem(${i.id})"></td>
+    <td><button class="bad" onclick="delItem(${i.id})">✕</button></td></tr>`).join('');
+}
+async function saveItem(id) {
+  const ins = document.querySelectorAll(`tr[data-id="${id}"] input`);
+  await api('/menu/' + id, { method: 'PUT', body: { available: ins[0].checked, name: ins[1].value, description: ins[2].value, category: ins[3].value, price: ins[4].value } });
+}
+async function delItem(id) { if (confirm('Excluir item?')) { await api('/menu/' + id, { method: 'DELETE' }); loadMenu(); } }
+async function addItem() {
+  await api('/menu', { method: 'POST', body: { name: $('#nName').value, description: $('#nDesc').value, category: $('#nCat').value, price: $('#nPrice').value, available: 1 } });
+  $('#nName').value = $('#nDesc').value = $('#nPrice').value = ''; loadMenu();
+}
+async function setAll(v) { await api('/menu/all', { method: 'POST', body: { available: v } }); loadMenu(); }
+
+// Disparos
+function bModeChange() { const t = $('#bMode').value === 'text'; $('#bTxt').style.display = t ? '' : 'none'; $('#bTpl').style.display = t ? 'none' : ''; }
+async function fillMenu() { const { text } = await api('/menu/text'); $('#bText').value = `Oi {nome}! 😋 Cardápio de hoje:\n\n${text}\n\nÉ só responder aqui para pedir!`; }
+async function sendBroadcast() {
+  const body = { mode: $('#bMode').value, text: $('#bText').value, template: $('#bTemplate').value, language: $('#bLang').value, use_name: $('#bUseName').checked };
+  if (body.mode === 'text' ? !body.text.trim() : !body.template.trim()) return alert('Preencha a mensagem ou o modelo.');
+  if (!confirm('Enviar para todos os contatos?')) return;
+  const r = await api('/broadcast', { method: 'POST', body });
+  alert(`Disparo iniciado para ${r.total} contato(s).`); loadBHist();
+}
+async function loadBHist() {
+  const h = await api('/broadcasts');
+  $('#bHist').innerHTML = h.map((b) => `<tr><td>${when(b.created_at)}</td><td>${esc(b.mode === 'text' ? 'Texto' : 'Modelo ' + b.content)}</td><td>${b.sent}/${b.total} enviados${b.failed ? `, ${b.failed} falhas` : ''}</td></tr>`).join('') || '<tr><td class="muted">Nenhum disparo ainda.</td></tr>';
+}
+
+// Contatos
+async function loadContacts() {
+  const [cs, os] = await Promise.all([api('/contacts'), api('/orders')]);
+  $('#ctBody').innerHTML = cs.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${c.orders}</td><td>${when(c.last_message_at)}</td><td>${c.opt_out ? '<span class="badge off">saiu</span>' : '<span class="badge on">recebe</span>'}</td></tr>`).join('');
+  $('#orBody').innerHTML = os.map((o) => `<tr><td>${o.id}</td><td>${esc(o.name || o.phone)}</td><td style="white-space:pre-wrap">${esc(o.items)}</td><td>R$ ${o.total.toFixed(2)}</td><td>${esc(o.address)}</td><td>${esc(o.payment)}</td><td>${when(o.created_at)}</td></tr>`).join('');
+}
+
+// Configurações
+async function loadSettings() {
+  const [s, m] = await Promise.all([api('/settings'), api('/meta')]);
+  document.querySelectorAll('[data-k]').forEach((e) => e.value = s[e.dataset.k] ?? '');
+  $('#aiGlobal').checked = s.ai_global === '1';
+  $('#status').textContent = `WhatsApp: ${m.whatsapp ? 'conectado' : 'NÃO configurado (modo simulação)'} • Claude: ${m.ai ? 'configurada' : 'sem chave de API'}`;
+}
+async function saveSettings() {
+  const body = { ai_global: $('#aiGlobal').checked ? '1' : '0' };
+  document.querySelectorAll('[data-k]').forEach((e) => body[e.dataset.k] = e.value);
+  await api('/settings', { method: 'PUT', body }); $('#brand').textContent = body.restaurant_name;
+  $('#cfgOk').textContent = 'Salvo!'; setTimeout(() => $('#cfgOk').textContent = '', 2000);
+}
+
+async function init() {
+  const m = await api('/meta'); STAGES = m.stages;
+  const s = await api('/settings'); $('#brand').textContent = s.restaurant_name;
+  $('#login').style.display = 'none'; route(); loadConvs();
+  setInterval(() => {
+    if ($('#p-conversas').classList.contains('on')) { loadConvs(); if (cur && !document.activeElement?.matches('#reply')) openConv(cur); }
+    if ($('#p-pipeline').classList.contains('on')) loadKanban();
+  }, 4000);
+}
+init().catch(() => {});
+</script>
+</body>
+</html>

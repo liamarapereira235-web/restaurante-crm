@@ -1,0 +1,36 @@
+// WhatsApp Cloud API (oficial da Meta)
+const GRAPH = 'https://graph.facebook.com/v21.0';
+
+function configured() {
+  return !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
+}
+
+async function call(body) {
+  if (!configured()) {
+    console.log('[whatsapp simulado]', JSON.stringify(body));
+    return { simulated: true };
+  }
+  const res = await fetch(`${GRAPH}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', ...body }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error?.message || `WhatsApp HTTP ${res.status}`);
+  return data;
+}
+
+async function sendText(to, text) {
+  const r = await call({ to, type: 'text', text: { body: text, preview_url: false } });
+  return r?.messages?.[0]?.id || null;
+}
+
+// Templates precisam ser aprovados no Meta Business (necessário para falar com quem não mandou mensagem nas últimas 24h)
+async function sendTemplate(to, name, language, params = []) {
+  const template = { name, language: { code: language || 'pt_BR' } };
+  if (params.length) template.components = [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: t })) }];
+  const r = await call({ to, type: 'template', template });
+  return r?.messages?.[0]?.id || null;
+}
+
+module.exports = { sendText, sendTemplate, configured };
