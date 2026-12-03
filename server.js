@@ -216,6 +216,27 @@ api.post('/simulate', (req, res) => {
   res.json({ ok: true });
 });
 
+// Limpar conversas (todo dia às 4h de Brasília e pelo botão). Contatos e pedidos ficam guardados.
+function limparMensagens() {
+  db.exec(`DELETE FROM messages;
+    UPDATE contacts SET last_message_at = NULL, unread = 0, status = 'entrada', stage = 'em_atendimento', ai_enabled = 1;`);
+  console.log('Conversas limpas');
+}
+api.post('/clear-messages', (_req, res) => { limparMensagens(); res.json({ ok: true }); });
+function diaBrasilia() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { dia: `${p.year}-${p.month}-${p.day}`, hora: Number(p.hour) };
+}
+// Na primeira vez não apaga nada no meio do dia: só começa a limpar a partir da próxima madrugada
+db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('last_cleanup', ?)").run(diaBrasilia().dia);
+setInterval(() => {
+  const { dia, hora } = diaBrasilia();
+  if (hora < 4 || getSettings().last_cleanup === dia) return;
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('last_cleanup', ?)").run(dia);
+  limparMensagens();
+}, 60000);
+
 api.get('/pipeline', (_req, res) => {
   res.json(db.prepare(`SELECT c.id, c.name, c.phone, c.stage, c.ai_enabled, c.last_message_at,
     (SELECT total FROM orders WHERE contact_id = c.id ORDER BY id DESC LIMIT 1) AS total,

@@ -114,6 +114,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
     <input id="search" placeholder="🔍 Buscar conversa..." oninput="loadConvs()">
     <div class="tabs" id="convTabs"><div data-s="entrada" class="on">Entrada</div><div data-s="esperando">Esperando</div><div data-s="finalizado">Finalizado</div></div>
     <div id="items"></div>
+    <button class="sec" style="margin-top:8px;font-size:12.5px" onclick="clearMsgs()">🧹 Limpar todas as conversas</button>
     <details><summary>🧪 Testar a Clara</summary>
       <input id="simPhone" placeholder="Telefone ex: 5511999999999"><input id="simName" placeholder="Nome">
       <div class="row" style="margin-top:6px"><input id="simText" placeholder="Mensagem do cliente" style="margin:0"><button onclick="simulate()">Enviar</button></div>
@@ -292,6 +293,13 @@ async function patch(body) { await api('/conversations/' + cur, { method: 'PATCH
 async function simulate() {
   await api('/simulate', { method: 'POST', body: { phone: $('#simPhone').value, name: $('#simName').value, text: $('#simText').value } });
   $('#simText').value = ''; loadConvs();
+}
+
+async function clearMsgs() {
+  if (!confirm('Apagar TODAS as conversas? Os contatos e pedidos continuam guardados.')) return;
+  await api('/clear-messages', { method: 'POST' });
+  cur = null; listSig = ''; kanSig = ''; $('#chat').innerHTML = '<div class="empty"><span><div>🧹</div>Conversas limpas</span></div>';
+  loadConvs(); toast('🧹 Conversas limpas');
 }
 
 // Funil
