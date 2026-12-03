@@ -77,13 +77,20 @@ async function start(authDir, onMessage) {
         const content = unwrap(m.message);
         let text = extractText(content);
         if (content?.audioMessage && !m.key.fromMe) {
-          try {
-            const buf = await B.downloadMediaMessage(m, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: sock.updateMediaMessage });
-            const t = await transcribe(buf, content.audioMessage.mimetype || 'audio/ogg');
-            if (t) text = `🎤 [áudio transcrito] ${t}`;
-          } catch (e) {
-            console.error('Erro ao transcrever áudio:', e.message);
+          let motivo = '';
+          if (!process.env.GROQ_API_KEY) motivo = 'falta a variável GROQ_API_KEY no Railway';
+          else {
+            try {
+              const buf = await B.downloadMediaMessage(m, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: sock.updateMediaMessage });
+              const t = await transcribe(buf, content.audioMessage.mimetype || 'audio/ogg');
+              if (t) text = `🎤 [áudio transcrito] ${t}`;
+              else motivo = 'áudio vazio ou sem fala';
+            } catch (e) {
+              motivo = e.message;
+              console.error('Erro ao transcrever áudio:', e.message);
+            }
           }
+          if (motivo) text = `[cliente enviou um áudio que não foi transcrito (${motivo}) — peça para escrever]`;
         }
         if (!text) continue;
         const phoneJid = jid.endsWith('@lid') ? (m.key.remoteJidAlt || jid) : jid;
