@@ -339,6 +339,7 @@ app.listen(port, () => {
   if (!process.env.ADMIN_PASSWORD) console.warn('Defina ADMIN_PASSWORD no arquivo .env para conseguir entrar.');
   console.log('WhatsApp:', wa.mode() === 'meta' ? 'API oficial da Meta' : 'QR code (abra o menu WhatsApp no painel)');
   wa.start(path.dirname(UPLOAD_DIR), (m) => {
+    if (m.nameUpdate) return db.prepare("UPDATE contacts SET name = ? WHERE phone = ? AND (name IS NULL OR name = '')").run(m.name, m.phone);
     if (!m.fromMe) return handleInbound(m.phone, m.name, m.text, m.id, m.jid);
     // Alguém respondeu pelo celular: registra e pausa a Clara nessa conversa para não responder em dobro
     if (db.prepare('SELECT 1 FROM messages WHERE wa_id = ?').get(m.id)) return;

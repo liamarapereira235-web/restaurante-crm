@@ -104,7 +104,7 @@ function contexto(s, contact) {
   const taxa = taxaHoje(s);
   return `Agora: ${hoje().texto} (horário de Brasília). Você já sabe a data: nunca pergunte o dia ao cliente.
 Taxa de entrega HOJE: ${taxa ? brl(taxa) : 'GRÁTIS'}.
-Nome do cliente no WhatsApp: ${contact.name || '(não informado — pergunte o nome junto com o que faltar)'}.
+Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Nunca pergunte o nome do cliente: use o nome do WhatsApp em nome_cliente (se não houver, deixe vazio).
 Pedidos JÁ REGISTRADOS no sistema (fonte da verdade; se um pedido não está aqui, ele NÃO foi registrado):
 ${pedidosRegistrados(contact)}`;
 }
@@ -126,7 +126,7 @@ Como atender:
 - Quando o cliente pedir o cardápio, liste os itens disponíveis hoje com os preços.
 - Consulte o cardápio com a ferramenta antes de citar itens ou preços. Nunca invente itens, preços ou prazos.
 - Seja rápido e faça o MÍNIMO de perguntas. Para fechar o pedido você só precisa de: itens e quantidades, endereço (rua, número e bairro) ou retirada, e forma de pagamento.
-- Use o nome do cliente que vem do WhatsApp; não pergunte o nome se ele já existir. Não peça ponto de referência (se o cliente mandar, coloque em observações).
+- Use o nome do cliente que vem do WhatsApp; nunca pergunte o nome. Não peça ponto de referência (se o cliente mandar, coloque em observações).
 - Pergunte tudo o que faltar em UMA única mensagem curta. Nunca pergunte o que o cliente já disse.
 - Com tudo em mãos, mande UM resumo curto (itens, taxa de entrega de hoje, total, endereço, pagamento) e pergunte se confirma.
 - Quando o cliente confirmar ("sim", "ok", "pode", "isso", "confirmo"), use registrar_pedido NA HORA, sem nenhuma pergunta nova, e responda que o pedido foi anotado com o total.
@@ -178,7 +178,7 @@ async function runTool(name, input, contact) {
       db.prepare('INSERT INTO orders (contact_id, items, total, address, payment, notes, delivery_fee) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(contact.id, lines.join('\n'), total, input.endereco, input.forma_pagamento, input.observacoes, fee);
       db.prepare(`UPDATE contacts SET stage = 'dados_coletados', name = CASE WHEN ? <> '' THEN ? ELSE name END WHERE id = ?`)
-        .run(input.nome_cliente, input.nome_cliente, contact.id);
+        .run(input.nome_cliente.trim(), input.nome_cliente.trim(), contact.id);
       return `Pedido registrado. Total: ${brl(total)}${isPickup ? ' (retirada, sem taxa)' : ' (com taxa de entrega)'}.`;
     }
     case 'transferir_para_atendente':

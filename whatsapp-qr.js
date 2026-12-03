@@ -68,6 +68,18 @@ async function start(authDir, onMessage) {
     }
   });
 
+  // Nomes dos contatos (nome que a pessoa colocou no WhatsApp)
+  const onContacts = (list) => {
+    for (const c of list || []) {
+      const name = c.notify || c.verifiedName || c.name;
+      const id = (c.id || '').endsWith('@lid') ? c.phoneNumber : c.id;
+      if (!name || !id || !id.endsWith('@s.whatsapp.net')) continue;
+      onMessage({ nameUpdate: true, phone: id.split('@')[0].split(':')[0], name });
+    }
+  };
+  sock.ev.on('contacts.upsert', onContacts);
+  sock.ev.on('contacts.update', onContacts);
+
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
     for (const m of messages) {
@@ -99,7 +111,7 @@ async function start(authDir, onMessage) {
           if (sentIds.has(m.key.id)) continue; // mensagem enviada pelo próprio sistema
           onMessage({ fromMe: true, phone, jid, text, id: m.key.id });
         } else {
-          onMessage({ fromMe: false, phone, jid, name: m.pushName || '', text, id: m.key.id });
+          onMessage({ fromMe: false, phone, jid, name: m.pushName || m.verifiedBizName || '', text, id: m.key.id });
         }
       } catch (e) {
         console.error('Erro ao ler mensagem:', e.message);

@@ -252,7 +252,7 @@ async function loadConvs() {
   if (sig === listSig) return; listSig = sig;
   $('#items').innerHTML = list.map((c) => `<div class="item ${cur === c.id ? 'on' : ''}" onclick="openConv(${c.id})">
     <div class="av">${ini(c.name)}</div>
-    <div class="tx"><b>${esc(c.name || 'Sem nome')}</b><span class="muted">${esc(c.last_text || '')}</span></div>
+    <div class="tx"><b>${esc(c.name || '+' + c.phone)}</b><span class="muted">${esc(c.last_text || '')}</span></div>
     <div style="text-align:right;flex-shrink:0"><span class="muted" style="font-size:11px">${when(c.last_message_at)}</span><br>${c.unread ? `<span class="unread">${c.unread}</span>` : ''}</div></div>`).join('') || '<p class="muted" style="text-align:center;margin-top:30px">Nenhuma conversa.</p>';
 }
 let lastSig = '', lastId = 0;
@@ -268,7 +268,7 @@ async function openConv(id) {
   }
   if (!document.activeElement?.closest('#chatHead')) {
     $('#chatHead').innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap">
-      <div class="row"><div class="av">${ini(c.name)}</div><div><b>${esc(c.name || 'Sem nome')}</b> <span class="muted">+${esc(c.phone)}</span><br>
+      <div class="row"><div class="av">${ini(c.name)}</div><div><b>${esc(c.name || '+' + c.phone)}</b> <span class="muted">+${esc(c.phone)}</span><br>
       <span class="badge ${c.ai_enabled ? 'on' : 'off'}">${c.ai_enabled ? '🤖 Clara atendendo' : '✋ Clara pausada'}</span></div></div>
       <div class="row" style="flex-wrap:wrap">
         <button class="sec" onclick="patch({ai_enabled:${c.ai_enabled ? 0 : 1}})">${c.ai_enabled ? '✋ Assumir' : '🤖 Devolver p/ Clara'}</button>
@@ -304,7 +304,7 @@ async function loadKanban() {
     const ls = leads.filter((l) => l.stage === k);
     return `<div class="col" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="drop(event,'${k}')"><h3>${label} <span>${ls.length}</span></h3>
       ${ls.map((l, i) => `<div class="lead ${anim ? 'anim' : ''}" style="animation-delay:${(ci * 3 + i) * 30}ms" draggable="true" ondragstart="event.dataTransfer.setData('id',${l.id})" ondblclick="location.hash='conversas';openConv(${l.id})">
-        <b>${esc(l.name || 'Sem nome')}</b><div class="muted">📞 ${esc(l.phone)}</div>
+        <b>${esc(l.name || '+' + l.phone)}</b><div class="muted">📞 ${esc(l.phone)}</div>
         <div class="row" style="justify-content:space-between;margin-top:8px"><span class="badge ${l.ai_enabled ? 'on' : 'off'}">${l.ai_enabled ? 'Clara' : 'Humano'}</span>${l.total ? `<span class="price">${brl(l.total)}</span>` : ''}</div>
         ${l.order_id ? `<button class="sec" style="margin-top:8px;padding:5px 10px;width:100%" onclick="event.stopPropagation();printOrder(${l.order_id})">🖨️ Reimprimir</button>` : ''}</div>`).join('') || '<p class="muted" style="text-align:center">Vazio</p>'}</div>`;
   }).join('');
