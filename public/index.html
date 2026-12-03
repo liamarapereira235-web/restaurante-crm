@@ -51,6 +51,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;bord
   <a href="#contatos">👥 Contatos e pedidos</a>
   <a href="#config">⚙️ Configurações</a>
   <label style="color:#cfd7e6;margin:16px 12px;font-size:13px"><input type="checkbox" id="autoPrint" style="width:auto" onchange="setAutoPrint(this.checked)"> 🖨️ Imprimir pedidos automaticamente neste computador</label>
+  <button class="sec" style="margin:0 12px" onclick="printTest()">🖨️ Imprimir teste</button>
 </nav>
 <iframe id="printFrame"></iframe>
 
@@ -280,6 +281,14 @@ async function printOrder(id, auto) {
   await new Promise((r) => (f.onload = r));
   f.contentWindow.focus(); f.contentWindow.print();
   if (auto) await api(`/orders/${id}/printed`, { method: 'POST' });
+}
+async function printTest() {
+  const s = await api('/settings');
+  const f = $('#printFrame');
+  f.srcdoc = receiptHtml({ id: 0, created_at: new Date().toISOString().slice(0, 19).replace('T', ' '), name: 'Cliente Teste', phone: '5551999999999',
+    address: 'Rua Exemplo, 123 - Centro (ref: portão azul)', items: '2x Marmita grande — R$ 40.00\n1x Refrigerante — R$ 6.00', delivery_fee: 5, total: 51, payment: 'Pix', notes: 'TESTE DE IMPRESSÃO' }, s);
+  await new Promise((r) => (f.onload = r));
+  f.contentWindow.focus(); f.contentWindow.print();
 }
 async function checkPrint() {
   if (printing || !$('#autoPrint').checked) return;

@@ -55,6 +55,10 @@ async function runClara(contactId) {
   if (busy.has(contactId)) return scheduleClara(contactId);
   const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(contactId);
   if (!contact || !contact.ai_enabled || getSettings().ai_global !== '1') return;
+  if (!process.env.ANTHROPIC_API_KEY) {
+    addMessage(contactId, 'out', 'sistema', 'Clara desligada: falta colocar ANTHROPIC_API_KEY nas Variables do Railway.');
+    return;
+  }
   busy.add(contactId);
   try {
     const text = await clara.reply(contact);
