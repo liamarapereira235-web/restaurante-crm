@@ -1,0 +1,121 @@
+// WhatsApp pelo QR code (como o WhatsApp Web), usando a biblioteca Baileys.
+// Não é a API oficial: o número continua funcionando no celular, sem custo da Meta.
+const fs = require('fs');
+const QRCode = require('qrcode');
+const pino = require('pino');
+
+const state = { status: 'iniciando', qr: null, me: null };
+const sentIds = new Set();
+let sock = null;
+let B = null;
+
+function unwrap(msg) {
+  return msg?.ephemeralMessage?.message || msg?.viewOnceMessage?.message || msg?.viewOnceMessageV2?.message || msg?.documentWithCaptionMessage?.message || msg;
+}
+
+function extractText(msg) {
+  if (!msg) return null;
+  if (msg.protocolMessage || msg.reactionMessage || msg.senderKeyDistributionMessage && Object.keys(msg).length === 1) return null;
+  if (msg.conversation) return msg.conversation;
+  if (msg.extendedTextMessage?.text) return msg.extendedTextMessage.text;
+  if (msg.imageMessage) return `[cliente enviou uma foto]${msg.imageMessage.caption ? ' ' + msg.imageMessage.caption : ''}`;
+  if (msg.videoMessage) return `[cliente enviou um vídeo]${msg.videoMessage.caption ? ' ' + msg.videoMessage.caption : ''}`;
+  if (msg.audioMessage) return '[cliente enviou um áudio — peça para escrever, você não consegue ouvir]';
+  if (msg.locationMessage) {
+    const l = msg.locationMessage;
+    return `[localização] ${l.address || l.name || ''} https://maps.google.com/?q=${l.degreesLatitude},${l.degreesLongitude}`;
+  }
+  if (msg.contactMessage) return `[cliente enviou um contato] ${msg.contactMessage.displayName || ''}`;
+  if (msg.documentMessage) return '[cliente enviou um arquivo]';
+  if (msg.stickerMessage) return '[cliente enviou uma figurinha]';
+  if (msg.buttonsResponseMessage) return msg.buttonsResponseMessage.selectedDisplayText;
+  if (msg.listResponseMessage) return msg.listResponseMessage.title;
+  return null;
+}
+
+async function start(authDir, onMessage) {
+  B = B || (await import('@whiskeysockets/baileys'));
+  const makeWASocket = B.makeWASocket || B.default;
+  const { state: auth, saveCreds } = await B.useMultiFileAuthState(authDir);
+  let version;
+  try { ({ version } = await B.fetchLatestBaileysVersion()); } catch {}
+
+  sock = makeWASocket({
+    auth, version,
+    logger: pino({ level: 'silent' }),
+    browser: B.Browsers.windows('Chrome'),
+    markOnlineOnConnect: false,
+    syncFullHistory: false,
+  });
+
+  sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('connection.update', async (u) => {
+    if (u.qr) { state.qr = await QRCode.toDataURL(u.qr, { margin: 1, width: 300 }); state.status = 'aguardando_qr'; }
+    if (u.connection === 'open') {
+      state.status = 'conectado'; state.qr = null;
+      state.me = (sock.user?.id || '').split(':')[0].split('@')[0];
+      console.log('WhatsApp conectado:', state.me);
+    }
+    if (u.connection === 'close') {
+      const code = u.lastDisconnect?.error?.output?.statusCode;
+      const loggedOut = code === B.DisconnectReason.loggedOut;
+      state.status = 'desconectado';
+      console.log('WhatsApp desconectado, código', code);
+      if (loggedOut) { fs.rmSync(authDir, { recursive: true, force: true }); state.me = null; }
+      setTimeout(() => start(authDir, onMessage).catch((e) => console.error('Erro ao reconectar:', e.message)), loggedOut ? 1000 : 5000);
+    }
+  });
+
+  sock.ev.on('messages.upsert', ({ messages, type }) => {
+    if (type !== 'notify') return;
+    for (const m of messages) {
+      try {
+        const jid = m.key?.remoteJid;
+        if (!jid || B.isJidGroup(jid) || jid.endsWith('@broadcast') || jid.endsWith('@newsletter')) continue;
+        const text = extractText(unwrap(m.message));
+        if (!text) continue;
+        const phoneJid = jid.endsWith('@lid') ? (m.key.remoteJidAlt || jid) : jid;
+        const phone = phoneJid.split('@')[0].split(':')[0];
+        if (m.key.fromMe) {
+          if (sentIds.has(m.key.id)) continue; // mensagem enviada pelo próprio sistema
+          onMessage({ fromMe: true, phone, jid, text, id: m.key.id });
+        } else {
+          onMessage({ fromMe: false, phone, jid, name: m.pushName || '', text, id: m.key.id });
+        }
+      } catch (e) {
+        console.error('Erro ao ler mensagem:', e.message);
+      }
+    }
+  });
+}
+
+function ensure() {
+  if (!sock || state.status !== 'conectado') throw new Error('WhatsApp desconectado. Abra o menu "WhatsApp" no painel e leia o QR code.');
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function sendText(jid, text) {
+  ensure();
+  // Mostra "digitando..." por alguns segundos, como uma pessoa
+  await sock.sendPresenceUpdate('composing', jid).catch(() => {});
+  await sleep(Math.min(4000, 1000 + text.length * 15));
+  await sock.sendPresenceUpdate('paused', jid).catch(() => {});
+  const r = await sock.sendMessage(jid, { text });
+  sentIds.add(r.key.id);
+  return r.key.id;
+}
+
+async function sendImage(jid, localPath, caption = '') {
+  ensure();
+  const r = await sock.sendMessage(jid, { image: fs.readFileSync(localPath), caption });
+  sentIds.add(r.key.id);
+  return r.key.id;
+}
+
+async function logout() {
+  if (sock) await sock.logout().catch(() => {});
+}
+
+module.exports = { start, sendText, sendImage, logout, state };

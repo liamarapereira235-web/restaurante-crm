@@ -37,7 +37,7 @@ app.post('/api/logout', (_req, res) => {
 // ---------- Envio e IA ----------
 async function sendToContact(contact, text, sender) {
   let waId = null, error = null;
-  try { waId = await wa.sendText(contact.phone, text); } catch (e) { error = e.message; }
+  try { waId = await wa.sendText(contact, text); } catch (e) { error = e.message; }
   addMessage(contact.id, 'out', sender, text, waId);
   if (error) addMessage(contact.id, 'out', 'sistema', `Falha ao enviar: ${error}`);
   return !error;
@@ -71,8 +71,9 @@ async function runClara(contactId) {
   }
 }
 
-function handleInbound(phone, name, text, waId) {
-  const contact = upsertContact(phone, name);
+function handleInbound(phone, name, text, waId, jid) {
+  if (waId && db.prepare('SELECT 1 FROM messages WHERE wa_id = ?').get(waId)) return; // duplicada
+  const contact = upsertContact(phone, name, jid);
   addMessage(contact.id, 'in', 'cliente', text, waId);
   if (/^\s*(sair|parar|stop)\s*$/i.test(text)) db.prepare('UPDATE contacts SET opt_out = 1 WHERE id = ?').run(contact.id);
   scheduleClara(contact.id);
@@ -115,7 +116,9 @@ app.post('/webhook', (req, res) => {
 const api = express.Router();
 api.use(auth);
 
-api.get('/meta', (_req, res) => res.json({ stages: STAGES, whatsapp: wa.configured(), ai: !!process.env.ANTHROPIC_API_KEY }));
+api.get('/meta', (_req, res) => res.json({ stages: STAGES, whatsapp: wa.status(), ai: !!process.env.ANTHROPIC_API_KEY }));
+api.get('/whatsapp', (_req, res) => res.json(wa.status()));
+api.post('/whatsapp/logout', async (_req, res) => { await wa.logout(); res.json({ ok: true }); });
 
 api.get('/conversations', (req, res) => {
   const q = `%${req.query.q || ''}%`;
@@ -220,8 +223,12 @@ api.get('/orders', (_req, res) => res.json(db.prepare(`SELECT o.*, c.name, c.pho
 api.post('/broadcast', async (req, res) => {
   const { mode, text, template, language, use_name, only_recent, image } = req.body;
   const imageLink = image ? clara.publicUrl('/uploads/' + image) : null;
+  const imagePath = image ? path.join(UPLOAD_DIR, path.basename(image)) : null;
+  const viaQr = wa.mode() === 'qr';
+  if (viaQr && mode !== 'text') return res.status(400).json({ error: 'Modelos só funcionam na API oficial. Use texto livre.' });
+  if (viaQr && wa.status().status !== 'conectado') return res.status(400).json({ error: 'WhatsApp desconectado. Leia o QR code no menu WhatsApp.' });
   let contacts = db.prepare('SELECT * FROM contacts WHERE opt_out = 0').all();
-  if (mode === 'text' || only_recent) {
+  if (!viaQr && (mode === 'text' || only_recent)) {
     // Mensagem livre só é permitida pela Meta para quem falou com você nas últimas 24h
     contacts = contacts.filter((c) => c.last_inbound_at && Date.now() - Date.parse(c.last_inbound_at + 'Z') < 24 * 3600e3);
   }
@@ -235,10 +242,10 @@ api.post('/broadcast', async (req, res) => {
       const firstName = (c.name || 'cliente').split(' ')[0];
       if (mode === 'text') {
         const body = (text || '').replaceAll('{nome}', firstName);
-        const id = imageLink ? await wa.sendImage(c.phone, imageLink, body) : await wa.sendText(c.phone, body);
+        const id = image ? await wa.sendImage(c, imageLink, imagePath, body) : await wa.sendText(c, body);
         addMessage(c.id, 'out', 'atendente', (imageLink ? '[📷 foto] ' : '') + body, id);
       } else {
-        const id = await wa.sendTemplate(c.phone, template, language, use_name ? [firstName] : [], imageLink);
+        const id = await wa.sendTemplate(c, template, language, use_name ? [firstName] : [], imageLink);
         addMessage(c.id, 'out', 'sistema', `[disparo do modelo "${template}"]`, id);
       }
       db.prepare('UPDATE broadcasts SET sent = sent + 1 WHERE id = ?').run(bid);
@@ -246,7 +253,8 @@ api.post('/broadcast', async (req, res) => {
       console.error('Disparo falhou para', c.phone, e.message);
       db.prepare('UPDATE broadcasts SET failed = failed + 1 WHERE id = ?').run(bid);
     }
-    await new Promise((r) => setTimeout(r, 300));
+    // Pelo QR code, envia devagar (10 a 25 s entre mensagens) para diminuir o risco de bloqueio
+    await new Promise((r) => setTimeout(r, viaQr ? 10000 + Math.random() * 15000 : 300));
   }
 });
 api.get('/broadcasts', (_req, res) => res.json(db.prepare('SELECT * FROM broadcasts ORDER BY id DESC LIMIT 30').all()));
@@ -265,5 +273,16 @@ const port = process.env.PORT || 3000;
 app.listen(port, () => {
   console.log(`Painel em http://localhost:${port}`);
   if (!process.env.ADMIN_PASSWORD) console.warn('Defina ADMIN_PASSWORD no arquivo .env para conseguir entrar.');
-  if (!wa.configured()) console.warn('WhatsApp não configurado: mensagens serão apenas simuladas.');
+  console.log('WhatsApp:', wa.mode() === 'meta' ? 'API oficial da Meta' : 'QR code (abra o menu WhatsApp no painel)');
+  wa.start(path.dirname(UPLOAD_DIR), (m) => {
+    if (!m.fromMe) return handleInbound(m.phone, m.name, m.text, m.id, m.jid);
+    // Alguém respondeu pelo celular: registra e pausa a Clara nessa conversa para não responder em dobro
+    if (db.prepare('SELECT 1 FROM messages WHERE wa_id = ?').get(m.id)) return;
+    const contact = upsertContact(m.phone, '', m.jid);
+    addMessage(contact.id, 'out', 'atendente', m.text, m.id);
+    if (contact.ai_enabled) {
+      db.prepare('UPDATE contacts SET ai_enabled = 0 WHERE id = ?').run(contact.id);
+      addMessage(contact.id, 'out', 'sistema', 'Resposta enviada pelo celular: Clara pausada nesta conversa.');
+    }
+  });
 });

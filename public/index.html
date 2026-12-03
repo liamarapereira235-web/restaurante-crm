@@ -48,6 +48,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;bord
   <a href="#cardapio">🍢 Espetos disponíveis</a>
   <a href="#disparos">📣 Disparos</a>
   <a href="#contatos">👥 Contatos e pedidos</a>
+  <a href="#whatsapp">📱 WhatsApp <span id="waDot"></span></a>
   <a href="#config">⚙️ Configurações</a>
   <label style="color:#cfd7e6;margin:16px 12px;font-size:13px"><input type="checkbox" id="autoPrint" style="width:auto" onchange="setAutoPrint(this.checked)"> 🖨️ Imprimir pedidos automaticamente neste computador</label>
   <button class="sec" style="margin:0 12px" onclick="printTest()">🖨️ Imprimir teste</button>
@@ -85,6 +86,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;bord
   <div class="card">
     <label>Tipo</label>
     <select id="bMode" onchange="bModeChange()"><option value="template">Modelo aprovado (todos os contatos)</option><option value="text">Texto livre (só quem falou nas últimas 24h)</option></select>
+    <p id="bQrWarn" class="muted" style="display:none">⚠️ Conexão por QR code: as mensagens saem devagar (uma a cada 10–25 segundos) para diminuir o risco de bloqueio do número. Evite mandar para quem nunca falou com o restaurante.</p>
     <div id="bTpl"><label>Nome do modelo (template) aprovado na Meta</label><input id="bTemplate" placeholder="ex: cardapio_do_dia">
       <label>Idioma</label><input id="bLang" value="pt_BR">
       <label><input type="checkbox" id="bUseName" style="width:auto"> O modelo tem {{1}} = primeiro nome do cliente</label>
@@ -96,7 +98,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;bord
     <div id="bTxt" style="display:none"><label>Mensagem / legenda da foto (use {nome} para o primeiro nome)</label><textarea id="bText" rows="6"></textarea>
       <button class="sec" onclick="fillMenu()">Inserir espetos disponíveis</button></div><br>
     <button onclick="sendBroadcast()">Enviar disparo</button>
-    <p class="muted">Regra do WhatsApp: para falar com quem não mandou mensagem nas últimas 24h é obrigatório usar um modelo aprovado no Meta Business. Clientes que respondem "SAIR" deixam de receber.</p>
+    <p class="muted" id="bMetaRule">Regra do WhatsApp: para falar com quem não mandou mensagem nas últimas 24h é obrigatório usar um modelo aprovado no Meta Business. Clientes que respondem "SAIR" deixam de receber.</p>
   </div>
   <div class="card"><h3>Histórico</h3><table><tbody id="bHist"></tbody></table></div>
   </div>
@@ -104,6 +106,17 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;bord
 
 <section id="p-contatos" class="page"><h2>Contatos</h2><table><thead><tr><th>Nome</th><th>Telefone</th><th>Pedidos</th><th>Última mensagem</th><th>Disparos</th></tr></thead><tbody id="ctBody"></tbody></table>
 <h2>Últimos pedidos</h2><table><thead><tr><th>#</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Endereço</th><th>Pagamento</th><th>Data</th><th></th></tr></thead><tbody id="orBody"></tbody></table></section>
+
+<section id="p-whatsapp" class="page"><h2>Conexão com o WhatsApp</h2>
+  <div class="card" style="max-width:560px">
+    <p id="waStatus" class="muted">Carregando...</p>
+    <div id="waQr"></div>
+    <div id="waHelp" class="muted" style="display:none">
+      <b>Como conectar:</b><br>1. Abra o WhatsApp no celular do restaurante<br>2. Toque em <b>⋮ / Configurações → Dispositivos conectados → Conectar um dispositivo</b><br>3. Aponte a câmera para o QR code acima<br><br>
+      O celular continua funcionando normalmente. Se você responder um cliente pelo celular, a Clara pausa naquela conversa.</div>
+    <br><button class="bad" id="waLogout" style="display:none" onclick="waLogout()">Desconectar este número</button>
+  </div>
+</section>
 
 <section id="p-config" class="page"><h2>Configurações</h2>
   <div class="grid">
@@ -147,7 +160,7 @@ function route() {
   const p = (location.hash || '#conversas').slice(1);
   document.querySelectorAll('.page').forEach((e) => e.classList.toggle('on', e.id === 'p-' + p));
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.hash === '#' + p));
-  ({ pipeline: loadKanban, cardapio: loadMenu, disparos: loadBHist, contatos: loadContacts, config: loadSettings })[p]?.();
+  ({ whatsapp: loadWa, pipeline: loadKanban, cardapio: loadMenu, disparos: () => { setupBroadcast(); loadBHist(); }, contatos: loadContacts, config: loadSettings })[p]?.();
 }
 window.addEventListener('hashchange', route);
 
@@ -280,8 +293,28 @@ async function sendBroadcast() {
   if (body.mode === 'text' ? !body.text.trim() && !body.image : !body.template.trim()) return alert('Preencha a mensagem ou o modelo.');
   if (!confirm('Enviar para todos os contatos?')) return;
   const r = await api('/broadcast', { method: 'POST', body });
+  if (r.error) return alert(r.error);
   alert(`Disparo iniciado para ${r.total} contato(s).`); loadBHist();
 }
+async function setupBroadcast() {
+  const w = await api('/whatsapp');
+  const qr = w.mode === 'qr';
+  $('#bMode').querySelector('option[value=template]').hidden = qr;
+  $('#bMode').querySelector('option[value=text]').textContent = qr ? 'Mensagem para todos os contatos' : 'Texto livre (só quem falou nas últimas 24h)';
+  if (qr) $('#bMode').value = 'text';
+  bModeChange(); $('#bQrWarn').style.display = qr ? '' : 'none'; $('#bMetaRule').style.display = qr ? 'none' : '';
+}
+async function loadWa() {
+  const w = await api('/whatsapp');
+  const ok = w.status === 'conectado';
+  $('#waDot').textContent = ok ? '🟢' : '🔴';
+  if (!$('#p-whatsapp').classList.contains('on')) return;
+  if (w.mode === 'meta') { $('#waStatus').innerHTML = '✅ Conectado pela API oficial da Meta.'; $('#waQr').innerHTML = ''; return; }
+  $('#waStatus').innerHTML = ok ? `✅ <b>Conectado</b> no número +${esc(w.me || '')}` : w.qr ? '📷 Leia o QR code com o celular do restaurante:' : '⏳ Gerando QR code... aguarde alguns segundos.';
+  $('#waQr').innerHTML = !ok && w.qr ? `<img src="${w.qr}" style="width:280px;border:1px solid var(--bd);border-radius:8px">` : '';
+  $('#waHelp').style.display = ok ? 'none' : ''; $('#waLogout').style.display = ok ? '' : 'none';
+}
+async function waLogout() { if (confirm('Desconectar o WhatsApp do sistema? A Clara para de responder até ler o QR de novo.')) { await api('/whatsapp/logout', { method: 'POST' }); loadWa(); } }
 async function loadBHist() {
   const h = await api('/broadcasts');
   $('#bHist').innerHTML = h.map((b) => `<tr><td>${when(b.created_at)}</td><td>${esc(b.mode === 'text' ? 'Texto' : 'Modelo ' + b.content)}</td><td>${b.sent}/${b.total} enviados${b.failed ? `, ${b.failed} falhas` : ''}</td></tr>`).join('') || '<tr><td class="muted">Nenhum disparo ainda.</td></tr>';
@@ -299,7 +332,7 @@ async function loadSettings() {
   const [s, m] = await Promise.all([api('/settings'), api('/meta')]);
   document.querySelectorAll('[data-k]').forEach((e) => e.value = s[e.dataset.k] ?? '');
   $('#aiGlobal').checked = s.ai_global === '1';
-  $('#status').textContent = `WhatsApp: ${m.whatsapp ? 'conectado' : 'NÃO configurado (modo simulação)'} • Claude: ${m.ai ? 'configurada' : 'sem chave de API'}`;
+  $('#status').textContent = `WhatsApp: ${m.whatsapp.status === 'conectado' ? 'conectado' : 'desconectado (veja o menu WhatsApp)'} • Claude: ${m.ai ? 'configurada' : 'sem chave de API'}`;
 }
 async function saveSettings() {
   const body = { ai_global: $('#aiGlobal').checked ? '1' : '0' };
@@ -314,6 +347,7 @@ async function init() {
   $('#login').style.display = 'none'; route(); loadConvs();
   try { $('#autoPrint').checked = localStorage.getItem('autoPrint') === '1'; } catch {}
   setInterval(checkPrint, 5000); checkPrint();
+  setInterval(loadWa, 3000); loadWa();
   setInterval(() => {
     if ($('#p-conversas').classList.contains('on')) { loadConvs(); if (cur && !document.activeElement?.matches('#reply')) openConv(cur); }
     if ($('#p-pipeline').classList.contains('on')) loadKanban();

@@ -70,6 +70,7 @@ const STAGES = [
 try { db.exec('ALTER TABLE orders ADD COLUMN printed INTEGER DEFAULT 0'); db.exec('UPDATE orders SET printed = 1'); } catch {}
 try { db.exec('ALTER TABLE orders ADD COLUMN delivery_fee REAL DEFAULT 0'); } catch {}
 try { db.exec('ALTER TABLE broadcasts ADD COLUMN image TEXT'); } catch {}
+try { db.exec('ALTER TABLE contacts ADD COLUMN jid TEXT'); } catch {}
 
 const DEFAULT_SETTINGS = {
   menu_photo: '',
@@ -102,10 +103,11 @@ function getSettings() {
   return out;
 }
 
-function upsertContact(phone, name) {
+function upsertContact(phone, name, jid) {
   db.prepare('INSERT OR IGNORE INTO contacts (phone, name) VALUES (?, ?)').run(phone, name || '');
   const c = db.prepare('SELECT * FROM contacts WHERE phone = ?').get(phone);
   if (name && !c.name) db.prepare('UPDATE contacts SET name = ? WHERE id = ?').run(name, c.id);
+  if (jid && jid !== c.jid) db.prepare('UPDATE contacts SET jid = ? WHERE id = ?').run(jid, c.id);
   return db.prepare('SELECT * FROM contacts WHERE id = ?').get(c.id);
 }
 

@@ -13,7 +13,7 @@ function publicUrl(p) {
 }
 
 const client = new Anthropic();
-const MODEL = 'claude-opus-5-5';
+const MODEL = 'claude-haiku-5-5'; // mais barato; troque para 'claude-sonnet-5-5' se quiser mais inteligência
 
 const tools = [
   {
@@ -172,11 +172,9 @@ async function reply(contact) {
   if (!messages.length || messages[messages.length - 1].role !== 'user') return null;
 
   for (let i = 0; i < 6; i++) {
-    const response = await client.beta.messages.create({
+    const response = await client.messages.create({
       model: MODEL,
       max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
       output_config: { effort: 'low' },
       cache_control: { type: 'ephemeral' },
       system: systemPrompt(s),

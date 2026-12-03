@@ -1,44 +1,35 @@
-// WhatsApp Cloud API (oficial da Meta)
-const GRAPH = 'https://graph.facebook.com/v21.0';
+// Escolhe como falar com o WhatsApp:
+// - API oficial da Meta, se WHATSAPP_TOKEN e WHATSAPP_PHONE_NUMBER_ID estiverem preenchidos
+// - senão, conexão por QR code (o número continua funcionando no celular)
+const path = require('path');
+const meta = require('./whatsapp-meta');
+const qr = require('./whatsapp-qr');
 
-function configured() {
-  return !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
+const mode = () => (meta.configured() ? 'meta' : 'qr');
+const jidOf = (c) => c.jid || `${c.phone}@s.whatsapp.net`;
+
+function status() {
+  if (mode() === 'meta') return { mode: 'meta', status: 'conectado' };
+  return { mode: 'qr', ...qr.state };
 }
 
-async function call(body) {
-  if (!configured()) {
-    console.log('[whatsapp simulado]', JSON.stringify(body));
-    return { simulated: true };
-  }
-  const res = await fetch(`${GRAPH}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', ...body }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error?.message || `WhatsApp HTTP ${res.status}`);
-  return data;
+async function sendText(contact, text) {
+  return mode() === 'meta' ? meta.sendText(contact.phone, text) : qr.sendText(jidOf(contact), text);
 }
 
-async function sendText(to, text) {
-  const r = await call({ to, type: 'text', text: { body: text, preview_url: false } });
-  return r?.messages?.[0]?.id || null;
+// link = endereço público da foto (Meta baixa por ele); localPath = arquivo no servidor (QR envia direto)
+async function sendImage(contact, link, localPath, caption) {
+  return mode() === 'meta' ? meta.sendImage(contact.phone, link, caption) : qr.sendImage(jidOf(contact), localPath, caption);
 }
 
-// Envia uma imagem por link público (a Meta baixa a imagem desse endereço)
-async function sendImage(to, link, caption = '') {
-  const r = await call({ to, type: 'image', image: caption ? { link, caption } : { link } });
-  return r?.messages?.[0]?.id || null;
+async function sendTemplate(contact, name, language, params, imageLink) {
+  if (mode() !== 'meta') throw new Error('Modelos só existem na API oficial da Meta');
+  return meta.sendTemplate(contact.phone, name, language, params, imageLink);
 }
 
-// Templates precisam ser aprovados no Meta Business (necessário para falar com quem não mandou mensagem nas últimas 24h)
-async function sendTemplate(to, name, language, params = [], imageLink = null) {
-  const template = { name, language: { code: language || 'pt_BR' }, components: [] };
-  if (imageLink) template.components.push({ type: 'header', parameters: [{ type: 'image', image: { link: imageLink } }] });
-  if (params.length) template.components.push({ type: 'body', parameters: params.map((t) => ({ type: 'text', text: t })) });
-  if (!template.components.length) delete template.components;
-  const r = await call({ to, type: 'template', template });
-  return r?.messages?.[0]?.id || null;
+function start(dataDir, onMessage) {
+  if (mode() !== 'qr') return;
+  qr.start(path.join(dataDir, 'whatsapp-sessao'), onMessage).catch((e) => console.error('Erro ao iniciar WhatsApp:', e.message));
 }
 
-module.exports = { sendText, sendImage, sendTemplate, configured };
+module.exports = { mode, status, sendText, sendImage, sendTemplate, start, logout: qr.logout };
