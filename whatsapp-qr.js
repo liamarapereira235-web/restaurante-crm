@@ -3,6 +3,7 @@
 const fs = require('fs');
 const QRCode = require('qrcode');
 const pino = require('pino');
+const { transcribe } = require('./transcribe');
 
 const state = { status: 'iniciando', qr: null, me: null };
 const sentIds = new Set();
@@ -67,13 +68,23 @@ async function start(authDir, onMessage) {
     }
   });
 
-  sock.ev.on('messages.upsert', ({ messages, type }) => {
+  sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
     for (const m of messages) {
       try {
         const jid = m.key?.remoteJid;
         if (!jid || B.isJidGroup(jid) || jid.endsWith('@broadcast') || jid.endsWith('@newsletter')) continue;
-        const text = extractText(unwrap(m.message));
+        const content = unwrap(m.message);
+        let text = extractText(content);
+        if (content?.audioMessage && !m.key.fromMe) {
+          try {
+            const buf = await B.downloadMediaMessage(m, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: sock.updateMediaMessage });
+            const t = await transcribe(buf, content.audioMessage.mimetype || 'audio/ogg');
+            if (t) text = `🎤 [áudio transcrito] ${t}`;
+          } catch (e) {
+            console.error('Erro ao transcrever áudio:', e.message);
+          }
+        }
         if (!text) continue;
         const phoneJid = jid.endsWith('@lid') ? (m.key.remoteJidAlt || jid) : jid;
         const phone = phoneJid.split('@')[0].split(':')[0];
