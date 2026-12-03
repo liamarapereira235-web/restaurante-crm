@@ -200,13 +200,15 @@ async function reply(contact) {
   const messages = buildHistory(contact.id);
   if (!messages.length || messages[messages.length - 1].role !== 'user') return null;
 
+  // Calculado UMA vez por resposta: o system não pode mudar entre as chamadas da mesma resposta
+  const system = [{ type: 'text', text: systemPrompt(s) }, { type: 'text', text: contexto(s, contact) }];
   for (let i = 0; i < 6; i++) {
     const response = await client.messages.create({
       model: MODEL,
       max_tokens: 16000,
       output_config: { effort: 'low' },
       cache_control: { type: 'ephemeral' },
-      system: [{ type: 'text', text: systemPrompt(s) }, { type: 'text', text: contexto(s, contact) }],
+      system,
       tools,
       messages,
     });
