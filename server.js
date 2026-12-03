@@ -173,7 +173,7 @@ api.get('/pipeline', (_req, res) => {
 // Cardápio
 api.get('/menu', (_req, res) => res.json(db.prepare('SELECT * FROM menu_items ORDER BY category, name').all()));
 api.post('/menu', (req, res) => {
-  const { name, description = '', category = 'Pratos', price = 0, available = 1 } = req.body;
+  const { name, description = '', category = 'Espetos', price = 0, available = 1 } = req.body;
   if (!name) return res.sendStatus(400);
   db.prepare('INSERT INTO menu_items (name, description, category, price, available) VALUES (?, ?, ?, ?, ?)')
     .run(name, description, category, Number(price) || 0, available ? 1 : 0);
@@ -182,7 +182,7 @@ api.post('/menu', (req, res) => {
 api.put('/menu/:id', (req, res) => {
   const { name, description, category, price, available } = req.body;
   db.prepare('UPDATE menu_items SET name = ?, description = ?, category = ?, price = ?, available = ? WHERE id = ?')
-    .run(name, description || '', category || 'Pratos', Number(price) || 0, available ? 1 : 0, req.params.id);
+    .run(name, description || '', category || 'Espetos', Number(price) || 0, available ? 1 : 0, req.params.id);
   res.json({ ok: true });
 });
 api.delete('/menu/:id', (req, res) => { db.prepare('DELETE FROM menu_items WHERE id = ?').run(req.params.id); res.json({ ok: true }); });

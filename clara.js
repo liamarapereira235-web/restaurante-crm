@@ -18,13 +18,7 @@ const MODEL = 'claude-opus-5-5';
 const tools = [
   {
     name: 'consultar_cardapio',
-    description: 'Retorna o cardápio de HOJE (foto e/ou lista) com itens e preços. Use sempre antes de oferecer, confirmar itens ou calcular valores.',
-    strict: true,
-    input_schema: { type: 'object', properties: {}, required: [], additionalProperties: false },
-  },
-  {
-    name: 'enviar_foto_cardapio',
-    description: 'Envia ao cliente a FOTO do cardápio de hoje. Use quando o cliente pedir o cardápio, perguntar o que tem hoje, ou no primeiro contato do dia.',
+    description: 'Retorna os itens (espetos etc.) disponíveis HOJE com preços. Use sempre antes de oferecer, confirmar itens ou calcular valores.',
     strict: true,
     input_schema: { type: 'object', properties: {}, required: [], additionalProperties: false },
   },
@@ -94,7 +88,7 @@ Informações do restaurante:
 ${s.delivery_area ? `- Área de entrega: ${s.delivery_area}\n` : ''}
 Como atender:
 - Escreva como no WhatsApp: mensagens curtas, português do Brasil, tom caloroso, no máximo 1 ou 2 emojis.
-- Quando o cliente pedir o cardápio ou perguntar o que tem hoje, envie a foto com enviar_foto_cardapio.
+- Quando o cliente pedir o cardápio, liste os itens disponíveis hoje com os preços.
 - Consulte o cardápio com a ferramenta antes de citar itens ou preços. Nunca invente itens, preços ou prazos.
 - Para fechar um pedido colete: itens e quantidades, nome, endereço completo com número, bairro e ponto de referência (ou retirada) e forma de pagamento. Mostre um resumo com o total (itens + taxa de entrega) e peça confirmação. Só depois da confirmação use registrar_pedido.
 - Se o cliente pedir algo que não está disponível hoje, avise e sugira opções do cardápio.
@@ -105,7 +99,7 @@ ${s.extra_instructions ? `\nInstruções do dono do restaurante:\n${s.extra_inst
 
 function menuText() {
   const items = db.prepare('SELECT * FROM menu_items WHERE available = 1 ORDER BY category, name').all();
-  if (!items.length) return 'Nenhum item disponível hoje.';
+  if (!items.length) return 'Nenhum item disponível hoje. Avise o cliente que no momento não há itens disponíveis.';
   let cat = null, out = '';
   for (const i of items) {
     if (i.category !== cat) { cat = i.category; out += `\n${cat}:\n`; }
@@ -117,21 +111,8 @@ function menuText() {
 async function runTool(name, input, contact) {
   const s = getSettings();
   switch (name) {
-    case 'consultar_cardapio': {
-      const text = menuText();
-      const file = s.menu_photo && path.join(UPLOAD_DIR, s.menu_photo);
-      if (!file || !fs.existsSync(file)) return text;
-      return [
-        { type: 'image', source: { type: 'base64', media_type: file.endsWith('.png') ? 'image/png' : 'image/jpeg', data: fs.readFileSync(file).toString('base64') } },
-        { type: 'text', text: `Acima está a FOTO do cardápio de hoje (vale o que está nela).${text.startsWith('Nenhum') ? '' : `\nItens cadastrados no sistema:\n${text}`}` },
-      ];
-    }
-    case 'enviar_foto_cardapio': {
-      if (!s.menu_photo) return 'Não há foto do cardápio cadastrada hoje. Mande o cardápio em texto.';
-      const id = await wa.sendImage(contact.phone, publicUrl('/uploads/' + s.menu_photo), s.menu_caption || '');
-      addMessage(contact.id, 'out', 'clara', '[📷 foto do cardápio de hoje]' + (s.menu_caption ? '\n' + s.menu_caption : ''), id);
-      return 'Foto enviada. Não repita o cardápio inteiro em texto; pergunte o que o cliente deseja.';
-    }
+    case 'consultar_cardapio':
+      return menuText();
     case 'registrar_pedido': {
       const menu = db.prepare('SELECT name, price FROM menu_items WHERE available = 1').all();
       let total = 0;

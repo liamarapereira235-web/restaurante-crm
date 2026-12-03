@@ -32,7 +32,6 @@ main{flex:1;overflow:auto;padding:20px}.page{display:none}.page.on{display:block
 .col h3{font-size:14px;margin:4px 4px 10px}.lead{background:#fff;border-radius:8px;padding:10px;margin-bottom:8px;cursor:grab;font-size:14px}
 table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;border-bottom:1px solid var(--bd);text-align:left;font-size:14px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-#photoBox img{max-width:100%;max-height:420px;border-radius:10px;border:1px solid var(--bd);display:block;margin:10px 0}
 #printFrame{position:absolute;width:0;height:0;border:0}
 #login{position:fixed;inset:0;background:var(--side);display:flex;align-items:center;justify-content:center;z-index:9}
 #login .card{width:320px}
@@ -46,7 +45,7 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;bord
   <h1 id="brand">CRM</h1>
   <a href="#conversas" class="on">💬 Conversas</a>
   <a href="#pipeline">📋 Funil de pedidos</a>
-  <a href="#cardapio">🍽️ Cardápio do dia</a>
+  <a href="#cardapio">🍢 Espetos disponíveis</a>
   <a href="#disparos">📣 Disparos</a>
   <a href="#contatos">👥 Contatos e pedidos</a>
   <a href="#config">⚙️ Configurações</a>
@@ -71,23 +70,14 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;bord
 
 <section id="p-pipeline" class="page"><h2>Funil de pedidos</h2><p class="muted">Arraste os cartões entre as colunas. Ao mover para algumas etapas o cliente recebe um aviso automático (veja em Configurações).</p><div id="kanban"></div></section>
 
-<section id="p-cardapio" class="page"><h2>Cardápio do dia</h2>
-  <div class="card" id="photoBox">
-    <h3 style="margin-top:0">📷 Foto do cardápio de hoje</h3>
-    <p class="muted">Troque a foto todo dia. A Clara envia essa foto quando o cliente pede o cardápio e lê nela os pratos e preços.</p>
-    <div id="photoPrev" class="muted">Nenhuma foto cadastrada.</div>
-    <input type="file" id="photoFile" accept="image/jpeg,image/png" style="display:none" onchange="uploadMenuPhoto(this)">
-    <button onclick="$('#photoFile').click()">📷 Trocar foto do cardápio de hoje</button>
-    <label>Texto que vai junto com a foto</label>
-    <div class="row"><input id="menuCaption"><button class="sec" onclick="saveCaption()">Salvar texto</button></div>
-    <span id="photoMsg" class="muted"></span>
-  </div><br>
-  <details class="card"><summary><b>Lista de itens (opcional)</b> <span class="muted">— só se quiser controlar item por item</span></summary><br>
-    <div class="row"><button onclick="setAll(1)">Marcar tudo disponível</button><button class="sec" onclick="setAll(0)">Desmarcar tudo</button><span class="muted">Ligue só o que tem hoje. A Clara só oferece o que estiver disponível.</span></div><br>
-    <table><thead><tr><th>Hoje</th><th>Item</th><th>Descrição</th><th>Categoria</th><th>Preço (R$)</th><th></th></tr></thead><tbody id="menuBody"></tbody></table>
+<section id="p-cardapio" class="page"><h2>Espetos disponíveis</h2>
+  <div class="card">
+    <div class="row" style="flex-wrap:wrap"><button onclick="setAll(1)">Marcar tudo disponível</button><button class="sec" onclick="setAll(0)">Desmarcar tudo</button>
+      <span class="muted">Marque só o que tem hoje. A Clara só oferece o que estiver marcado.</span></div><br>
+    <table><thead><tr><th>Tem hoje</th><th>Item</th><th>Descrição</th><th>Categoria</th><th>Preço (R$)</th><th></th></tr></thead><tbody id="menuBody"></tbody></table>
     <h3>Adicionar item</h3>
-    <div class="row"><input id="nName" placeholder="Nome"><input id="nDesc" placeholder="Descrição"><input id="nCat" placeholder="Categoria" value="Pratos"><input id="nPrice" type="number" step="0.01" placeholder="Preço"><button onclick="addItem()">Adicionar</button></div>
-  </details>
+    <div class="row" style="flex-wrap:wrap"><input id="nName" placeholder="Nome (ex: Espeto de picanha)"><input id="nDesc" placeholder="Descrição"><input id="nCat" placeholder="Categoria" value="Espetos"><input id="nPrice" type="number" step="0.01" placeholder="Preço"><button onclick="addItem()">Adicionar</button></div>
+  </div>
 </section>
 
 <section id="p-disparos" class="page"><h2>Disparo para todos os clientes</h2>
@@ -101,10 +91,10 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;bord
       <p class="muted">Para mandar foto com modelo, o modelo precisa ter cabeçalho do tipo <b>Imagem</b> na Meta.</p></div>
     <label>Foto</label>
     <select id="bImgMode" onchange="$('#bImgOther').style.display=this.value==='other'?'':'none'">
-      <option value="menu">Enviar com a foto do cardápio de hoje</option><option value="other">Enviar com outra foto</option><option value="none">Sem foto</option></select>
+      <option value="none">Sem foto</option><option value="other">Enviar com uma foto</option></select>
     <div id="bImgOther" style="display:none"><input type="file" id="bImgFile" accept="image/jpeg,image/png"></div>
     <div id="bTxt" style="display:none"><label>Mensagem / legenda da foto (use {nome} para o primeiro nome)</label><textarea id="bText" rows="6"></textarea>
-      <button class="sec" onclick="fillMenu()">Usar texto padrão do cardápio</button></div><br>
+      <button class="sec" onclick="fillMenu()">Inserir espetos disponíveis</button></div><br>
     <button onclick="sendBroadcast()">Enviar disparo</button>
     <p class="muted">Regra do WhatsApp: para falar com quem não mandou mensagem nas últimas 24h é obrigatório usar um modelo aprovado no Meta Business. Clientes que respondem "SAIR" deixam de receber.</p>
   </div>
@@ -157,7 +147,6 @@ function route() {
   const p = (location.hash || '#conversas').slice(1);
   document.querySelectorAll('.page').forEach((e) => e.classList.toggle('on', e.id === 'p-' + p));
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.hash === '#' + p));
-  if (p === 'cardapio') loadPhoto();
   ({ pipeline: loadKanban, cardapio: loadMenu, disparos: loadBHist, contatos: loadContacts, config: loadSettings })[p]?.();
 }
 window.addEventListener('hashchange', route);
@@ -233,7 +222,7 @@ async function addItem() {
 }
 async function setAll(v) { await api('/menu/all', { method: 'POST', body: { available: v } }); loadMenu(); }
 
-// Foto do cardápio
+// Envio de fotos
 function readFile(input) {
   return new Promise((ok, fail) => { const f = input.files[0]; if (!f) return fail(new Error('Nenhum arquivo')); const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(f); });
 }
@@ -242,21 +231,6 @@ async function upload(input) {
   if (r.error) throw new Error(r.error);
   return r.file;
 }
-async function uploadMenuPhoto(input) {
-  $('#photoMsg').textContent = 'Enviando...';
-  try {
-    const file = await upload(input);
-    await api('/settings', { method: 'PUT', body: { menu_photo: file } });
-    $('#photoMsg').textContent = '✅ Foto do cardápio de hoje atualizada!'; loadPhoto();
-  } catch (e) { $('#photoMsg').textContent = '❌ ' + e.message; }
-  input.value = '';
-}
-async function loadPhoto() {
-  const s = await api('/settings');
-  $('#photoPrev').innerHTML = s.menu_photo ? `<img src="/uploads/${esc(s.menu_photo)}?t=${Date.now()}">` : 'Nenhuma foto cadastrada.';
-  $('#menuCaption').value = s.menu_caption || '';
-}
-async function saveCaption() { await api('/settings', { method: 'PUT', body: { menu_caption: $('#menuCaption').value } }); $('#photoMsg').textContent = '✅ Texto salvo'; }
 
 // Impressão de pedidos (cupom 80mm)
 let printing = false;
@@ -298,11 +272,10 @@ async function checkPrint() {
 
 // Disparos
 function bModeChange() { const t = $('#bMode').value === 'text'; $('#bTxt').style.display = t ? '' : 'none'; $('#bTpl').style.display = t ? 'none' : ''; }
-async function fillMenu() { const s = await api('/settings'); $('#bText').value = `Oi {nome}! ${s.menu_caption || ''}`; }
+async function fillMenu() { const { text } = await api('/menu/text'); $('#bText').value = `Oi {nome}! 🍢 Espetos de hoje:\n\n${text}\n\nÉ só responder aqui para pedir!`; }
 async function sendBroadcast() {
   const body = { mode: $('#bMode').value, text: $('#bText').value, template: $('#bTemplate').value, language: $('#bLang').value, use_name: $('#bUseName').checked };
   const im = $('#bImgMode').value;
-  if (im === 'menu') { body.image = (await api('/settings')).menu_photo; if (!body.image) return alert('Cadastre a foto do cardápio de hoje primeiro.'); }
   if (im === 'other') { try { body.image = await upload($('#bImgFile')); } catch (e) { return alert(e.message); } }
   if (body.mode === 'text' ? !body.text.trim() && !body.image : !body.template.trim()) return alert('Preencha a mensagem ou o modelo.');
   if (!confirm('Enviar para todos os contatos?')) return;
