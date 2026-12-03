@@ -88,6 +88,8 @@ Informações do restaurante:
 ${s.delivery_area ? `- Área de entrega: ${s.delivery_area}\n` : ''}
 Como atender:
 - Escreva como no WhatsApp: mensagens curtas, português do Brasil, tom caloroso, no máximo 1 ou 2 emojis.
+- Formatação do WhatsApp: para negrito use *um asterisco* (nunca **dois**), não use # nem títulos markdown. Listas com hífen ou emoji.
+- Preços com vírgula: R$ 72,90.
 - Quando o cliente pedir o cardápio, liste os itens disponíveis hoje com os preços.
 - Consulte o cardápio com a ferramenta antes de citar itens ou preços. Nunca invente itens, preços ou prazos.
 - Para fechar um pedido colete: itens e quantidades, nome, endereço completo com número, bairro e ponto de referência (ou retirada) e forma de pagamento. Mostre um resumo com o total (itens + taxa de entrega) e peça confirmação. Só depois da confirmação use registrar_pedido.
@@ -98,12 +100,12 @@ ${s.extra_instructions ? `\nInstruções do dono do restaurante:\n${s.extra_inst
 }
 
 function menuText() {
-  const items = db.prepare('SELECT * FROM menu_items WHERE available = 1 ORDER BY category, name').all();
+  const items = db.prepare('SELECT * FROM menu_items WHERE available = 1 ORDER BY (SELECT MIN(id) FROM menu_items m2 WHERE m2.category = menu_items.category), id').all();
   if (!items.length) return 'Nenhum item disponível hoje. Avise o cliente que no momento não há itens disponíveis.';
   let cat = null, out = '';
   for (const i of items) {
     if (i.category !== cat) { cat = i.category; out += `\n${cat}:\n`; }
-    out += `- ${i.name}: R$ ${i.price.toFixed(2)}${i.description ? ` (${i.description})` : ''}\n`;
+    out += `- ${i.name}: R$ ${i.price.toFixed(2).replace('.', ',')}${i.description ? ` (${i.description})` : ''}\n`;
   }
   return out.trim();
 }

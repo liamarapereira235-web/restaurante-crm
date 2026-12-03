@@ -171,7 +171,7 @@ api.get('/pipeline', (_req, res) => {
 });
 
 // Cardápio
-api.get('/menu', (_req, res) => res.json(db.prepare('SELECT * FROM menu_items ORDER BY category, name').all()));
+api.get('/menu', (_req, res) => res.json(db.prepare('SELECT * FROM menu_items ORDER BY (SELECT MIN(id) FROM menu_items m2 WHERE m2.category = menu_items.category), id').all()));
 api.post('/menu', (req, res) => {
   const { name, description = '', category = 'Espetos', price = 0, available = 1 } = req.body;
   if (!name) return res.sendStatus(400);

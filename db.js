@@ -88,6 +88,14 @@ const DEFAULT_SETTINGS = {
 const ins = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) ins.run(k, v);
 
+// Cadastra o cardápio inicial uma única vez (não duplica itens que já existem com o mesmo nome)
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_menu_v1'").get()) {
+  const exists = db.prepare('SELECT 1 FROM menu_items WHERE lower(name) = lower(?)');
+  const add = db.prepare('INSERT INTO menu_items (category, name, price, description, available) VALUES (?, ?, ?, ?, 1)');
+  for (const [cat, name, price, desc] of require('./seed-menu')) if (!exists.get(name)) add.run(cat, name, price, desc);
+  db.prepare("INSERT INTO settings (key, value) VALUES ('seed_menu_v1', '1')").run();
+}
+
 function getSettings() {
   const out = {};
   for (const r of db.prepare('SELECT key, value FROM settings').all()) out[r.key] = r.value;
