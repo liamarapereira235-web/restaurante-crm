@@ -122,7 +122,11 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;bord
   <div class="grid">
   <div class="card"><h3>Restaurante</h3>
     <label>Nome</label><input data-k="restaurant_name"><label>Horário de funcionamento</label><input data-k="hours">
-    <label>Taxa de entrega (R$)</label><input data-k="delivery_fee"><label>Formas de pagamento</label><input data-k="payment_methods">
+    <label>Taxa de entrega por dia (R$, use 0 para grátis)</label>
+    <div class="row" style="flex-wrap:wrap;gap:6px">
+      <span>Seg <input data-k="fee_1" style="width:70px"></span><span>Ter <input data-k="fee_2" style="width:70px"></span><span>Qua <input data-k="fee_3" style="width:70px"></span>
+      <span>Qui <input data-k="fee_4" style="width:70px"></span><span>Sex <input data-k="fee_5" style="width:70px"></span><span>Sáb <input data-k="fee_6" style="width:70px"></span><span>Dom <input data-k="fee_0" style="width:70px"></span>
+    </div><label>Formas de pagamento</label><input data-k="payment_methods">
     <label>Área de entrega</label><input data-k="delivery_area">
   </div>
   <div class="card"><h3>Agente Clara (IA)</h3>
@@ -287,7 +291,7 @@ async function printTest() {
   const s = await api('/settings');
   const f = $('#printFrame');
   f.srcdoc = receiptHtml({ id: 0, created_at: new Date().toISOString().slice(0, 19).replace('T', ' '), name: 'Cliente Teste', phone: '5551999999999',
-    address: 'Rua Exemplo, 123 - Centro (ref: portão azul)', items: '2x Marmita grande — R$ 40.00\n1x Refrigerante — R$ 6.00', delivery_fee: 5, total: 51, payment: 'Pix', notes: 'TESTE DE IMPRESSÃO' }, s);
+    address: 'Rua Exemplo, 123 - Centro (ref: portão azul)', items: '1x Picanha — R$ 99.90\n1x Maionese 400g — R$ 16.90', delivery_fee: 6, total: 122.8, payment: 'Pix', notes: 'TESTE DE IMPRESSÃO' }, s);
   await new Promise((r) => (f.onload = r));
   f.contentWindow.focus(); f.contentWindow.print();
 }

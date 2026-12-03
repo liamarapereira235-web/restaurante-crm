@@ -76,6 +76,31 @@ const tools = [
   },
 ];
 
+const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const TZ = 'America/Sao_Paulo';
+
+function hoje() {
+  const d = new Date();
+  const dow = new Date(d.toLocaleString('en-US', { timeZone: TZ })).getDay();
+  const data = d.toLocaleDateString('pt-BR', { timeZone: TZ });
+  const hora = d.toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+  return { dow, texto: `${DIAS[dow]}, ${data}, ${hora}` };
+}
+
+const brl = (v) => `R$ ${Number(v).toFixed(2).replace('.', ',')}`;
+function taxaHoje(s) {
+  const v = s[`fee_${hoje().dow}`] ?? s.delivery_fee;
+  return Number(String(v).replace(',', '.')) || 0;
+}
+
+// Informações que mudam a cada conversa (data, taxa do dia, nome do cliente)
+function contexto(s, contact) {
+  const taxa = taxaHoje(s);
+  return `Agora: ${hoje().texto} (horário de Brasília). Você já sabe a data: nunca pergunte o dia ao cliente.
+Taxa de entrega HOJE: ${taxa ? brl(taxa) : 'GRÁTIS'}.
+Nome do cliente no WhatsApp: ${contact.name || '(não informado — pergunte o nome junto com o que faltar)'}.`;
+}
+
 function systemPrompt(s) {
   return `Você é a Clara, atendente virtual do restaurante ${s.restaurant_name}, conversando com clientes pelo WhatsApp.
 
@@ -83,7 +108,6 @@ Seu trabalho: tirar dúvidas, apresentar o cardápio do dia e anotar pedidos de 
 
 Informações do restaurante:
 - Horário: ${s.hours}
-- Taxa de entrega: R$ ${s.delivery_fee}
 - Formas de pagamento: ${s.payment_methods}
 ${s.delivery_area ? `- Área de entrega: ${s.delivery_area}\n` : ''}
 Como atender:
@@ -93,7 +117,11 @@ Como atender:
 - Mensagens que começam com 🎤 são áudios do cliente transcritos automaticamente; podem ter pequenos erros de transcrição. Se algo ficar ambíguo (item, quantidade ou endereço), confirme com o cliente.
 - Quando o cliente pedir o cardápio, liste os itens disponíveis hoje com os preços.
 - Consulte o cardápio com a ferramenta antes de citar itens ou preços. Nunca invente itens, preços ou prazos.
-- Para fechar um pedido colete: itens e quantidades, nome, endereço completo com número, bairro e ponto de referência (ou retirada) e forma de pagamento. Mostre um resumo com o total (itens + taxa de entrega) e peça confirmação. Só depois da confirmação use registrar_pedido.
+- Seja rápido e faça o MÍNIMO de perguntas. Para fechar o pedido você só precisa de: itens e quantidades, endereço (rua, número e bairro) ou retirada, e forma de pagamento.
+- Use o nome do cliente que vem do WhatsApp; não pergunte o nome se ele já existir. Não peça ponto de referência (se o cliente mandar, coloque em observações).
+- Pergunte tudo o que faltar em UMA única mensagem curta. Nunca pergunte o que o cliente já disse.
+- Com tudo em mãos, mande UM resumo curto (itens, taxa de entrega de hoje, total, endereço, pagamento) e pergunte se confirma.
+- Quando o cliente confirmar ("sim", "ok", "pode", "isso", "confirmo"), use registrar_pedido NA HORA, sem nenhuma pergunta nova, e responda que o pedido foi anotado com o total.
 - Se o cliente pedir algo que não está disponível hoje, avise e sugira opções do cardápio.
 - Se não souber responder, se houver reclamação ou se o cliente pedir uma pessoa, use transferir_para_atendente e avise que um atendente vai continuar.
 - Se o cliente quiser cancelar, use cancelar_pedido.
@@ -127,7 +155,7 @@ async function runTool(name, input, contact) {
         return `${it.quantidade}x ${it.nome}${it.observacao ? ` (${it.observacao})` : ''} — R$ ${sub.toFixed(2)}`;
       });
       const isPickup = /retir/i.test(input.endereco);
-      const fee = isPickup ? 0 : Number(s.delivery_fee) || 0;
+      const fee = isPickup ? 0 : taxaHoje(s);
       total += fee;
       db.prepare('INSERT INTO orders (contact_id, items, total, address, payment, notes, delivery_fee) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(contact.id, lines.join('\n'), total, input.endereco, input.forma_pagamento, input.observacoes, fee);
@@ -178,7 +206,7 @@ async function reply(contact) {
       max_tokens: 16000,
       output_config: { effort: 'low' },
       cache_control: { type: 'ephemeral' },
-      system: systemPrompt(s),
+      system: [{ type: 'text', text: systemPrompt(s) }, { type: 'text', text: contexto(s, contact) }],
       tools,
       messages,
     });
