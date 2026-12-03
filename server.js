@@ -167,6 +167,9 @@ api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
 api.get('/meta', (_req, res) => res.json({ stages: STAGES, whatsapp: wa.status(), ai: !!process.env.ANTHROPIC_API_KEY }));
 api.get('/whatsapp', (_req, res) => res.json(wa.status()));
+api.post('/whatsapp/pair', async (req, res) => {
+  try { res.json({ code: await wa.pairCode(req.body.phone) }); } catch (e) { res.json({ error: e.message }); }
+});
 api.post('/whatsapp/logout', async (_req, res) => { await wa.logout(); res.json({ ok: true }); });
 
 api.get('/conversations', (req, res) => {

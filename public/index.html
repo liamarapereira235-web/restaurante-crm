@@ -170,6 +170,10 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
       <li>Abra o WhatsApp no celular do restaurante</li>
       <li>Toque em <b>⋮ → Dispositivos conectados → Conectar um dispositivo</b></li>
       <li>Aponte a câmera para o QR code acima</li></ol>
+      <div class="card" style="background:#faf6f2;box-shadow:none;margin:6px 0 12px;color:var(--txt)"><b>Deu erro ao ler o QR? Conecte com código:</b>
+        <div class="row" style="margin-top:8px"><input id="waPhone" placeholder="Número do restaurante ex: 5511999999999"><button style="white-space:nowrap" onclick="pairCode()">Gerar código</button></div>
+        <div id="waCode" style="font-size:28px;font-weight:700;letter-spacing:3px;color:var(--pri);margin-top:10px"></div>
+        <span class="muted">No celular: <b>Dispositivos conectados → Conectar um dispositivo → Conectar com número de telefone</b> e digite o código.</span></div>
       O celular continua funcionando. Se você responder um cliente pelo celular, a Clara pausa naquela conversa.</div>
     <button class="bad" id="waLogout" style="display:none;margin-top:10px" onclick="waLogout()">Desconectar este número</button>
     <button class="sec" id="waNewQr" style="display:none;margin-top:10px" onclick="newQr()">🔄 Gerar novo QR code</button>
@@ -389,12 +393,18 @@ async function loadWa() {
   $('#waDot').className = 'dot ' + (ok ? 'ok' : 'no');
   if (!$('#p-whatsapp').classList.contains('on')) return;
   if (w.mode === 'meta') { $('#waStatus').innerHTML = '<span class="badge on">● Conectado</span> pela API oficial da Meta.'; $('#waQr').innerHTML = ''; return; }
-  $('#waStatus').innerHTML = ok ? `<span class="badge on">● Conectado</span> no número +${esc(w.me || '')}` : w.qr ? '📷 Leia o QR code com o celular do restaurante:' : '⏳ Gerando QR code... aguarde alguns segundos.';
+  $('#waStatus').innerHTML = ok ? `<span class="badge on">● Conectado</span> no número +${esc(w.me || '')}` : (w.qr ? '📷 Leia o QR code com o celular do restaurante:' : '⏳ Gerando QR code... aguarde alguns segundos.') + (w.erro ? `<br><span class="muted">Último erro: ${esc(w.erro)}</span>` : '');
   const img = !ok && w.qr ? `<img src="${w.qr}">` : '';
   if ($('#waQr').innerHTML !== img) $('#waQr').innerHTML = img;
   $('#waHelp').style.display = ok ? 'none' : ''; $('#waLogout').style.display = ok ? '' : 'none'; $('#waNewQr').style.display = ok ? 'none' : '';
 }
 async function waLogout() { if (confirm('Desconectar o WhatsApp? A Clara para de responder até ler o QR de novo.')) { await api('/whatsapp/logout', { method: 'POST' }); loadWa(); } }
+async function pairCode() {
+  $('#waCode').textContent = '⏳';
+  const r = await api('/whatsapp/pair', { method: 'POST', body: { phone: $('#waPhone').value } });
+  if (r.error) { $('#waCode').textContent = ''; return toast(r.error, 1); }
+  $('#waCode').textContent = r.code;
+}
 async function newQr() { await api('/whatsapp/logout', { method: 'POST' }); toast('🔄 Gerando QR code novo...'); loadWa(); }
 async function loadBHist() {
   const h = await api('/broadcasts');

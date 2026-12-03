@@ -5,7 +5,7 @@ const QRCode = require('qrcode');
 const pino = require('pino');
 const { transcribe } = require('./transcribe');
 
-const state = { status: 'iniciando', qr: null, me: null };
+const state = { status: 'iniciando', qr: null, me: null, erro: null };
 const sentIds = new Set();
 let sock = null;
 let B = null;
@@ -49,7 +49,7 @@ async function start(authDir, onMessage) {
   sock = makeWASocket({
     auth, version,
     logger: pino({ level: 'silent' }),
-    browser: B.Browsers.windows('Chrome'),
+    browser: B.Browsers.macOS('Chrome'),
     markOnlineOnConnect: false,
     syncFullHistory: false,
   });
@@ -59,7 +59,7 @@ async function start(authDir, onMessage) {
   sock.ev.on('connection.update', async (u) => {
     if (u.qr) { state.qr = await QRCode.toDataURL(u.qr, { margin: 1, width: 300 }); state.status = 'aguardando_qr'; }
     if (u.connection === 'open') {
-      state.status = 'conectado'; state.qr = null;
+      state.status = 'conectado'; state.qr = null; state.erro = null;
       state.me = (sock.user?.id || '').split(':')[0].split('@')[0];
       console.log('WhatsApp conectado:', state.me);
     }
@@ -67,7 +67,8 @@ async function start(authDir, onMessage) {
       const code = u.lastDisconnect?.error?.output?.statusCode;
       const loggedOut = code === B.DisconnectReason.loggedOut;
       state.status = 'desconectado';
-      console.log('WhatsApp desconectado, código', code);
+      if (code !== 515 && code !== 408) state.erro = `${code || ''} ${u.lastDisconnect?.error?.message || ''}`.trim();
+      console.log('WhatsApp desconectado, código', code, u.lastDisconnect?.error?.message || '');
       if (loggedOut) { fs.rmSync(authDir, { recursive: true, force: true }); state.me = null; }
       setTimeout(() => start(authDir, onMessage).catch((e) => console.error('Erro ao reconectar:', e.message)), loggedOut ? 1000 : 5000);
     }
@@ -157,4 +158,16 @@ async function logout() {
   try { sock?.end(new Error('novo QR')); } catch {}
 }
 
-module.exports = { start, sendText, sendImage, logout, state };
+// Conectar pelo número: o celular digita um código de 8 letras em vez de ler o QR
+async function pairCode(phone) {
+  const n = String(phone || '').replace(/\D/g, '');
+  if (n.length < 12) throw new Error('Digite o número com DDI e DDD, ex: 5511999999999');
+  if (!sock || state.status === 'conectado') throw new Error('Já está conectado');
+  if (sock.authState?.creds?.registered) throw new Error('Clique em "Gerar novo QR code" antes');
+  if (state.status !== 'aguardando_qr') throw new Error('Espere o QR code aparecer na tela e tente de novo');
+  let code;
+  try { code = await sock.requestPairingCode(n); } catch { throw new Error('O WhatsApp está reconectando, espere alguns segundos e tente de novo'); }
+  return code.match(/.{1,4}/g).join('-');
+}
+
+module.exports = { start, sendText, sendImage, logout, pairCode, state };

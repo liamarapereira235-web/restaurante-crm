@@ -32,4 +32,4 @@ function start(dataDir, onMessage) {
   qr.start(path.join(dataDir, 'whatsapp-sessao'), onMessage).catch((e) => console.error('Erro ao iniciar WhatsApp:', e.message));
 }
 
-module.exports = { mode, status, sendText, sendImage, sendTemplate, start, logout: qr.logout };
+module.exports = { mode, status, sendText, sendImage, sendTemplate, start, logout: qr.logout, pairCode: qr.pairCode };
