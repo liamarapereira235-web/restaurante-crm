@@ -71,6 +71,7 @@ try { db.exec('ALTER TABLE orders ADD COLUMN printed INTEGER DEFAULT 0'); db.exe
 try { db.exec('ALTER TABLE orders ADD COLUMN delivery_fee REAL DEFAULT 0'); } catch {}
 try { db.exec('ALTER TABLE broadcasts ADD COLUMN image TEXT'); } catch {}
 try { db.exec('ALTER TABLE contacts ADD COLUMN jid TEXT'); } catch {}
+try { db.exec('ALTER TABLE orders ADD COLUMN vias_ok INTEGER DEFAULT 0'); } catch {} // 1 = via restaurante, 2 = via motoboy
 
 const DEFAULT_SETTINGS = {
   menu_photo: '',

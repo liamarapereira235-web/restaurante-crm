@@ -127,9 +127,10 @@ const brl = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
 function dataBR(sqlDate) {
   return new Date(sqlDate.replace(' ', 'T') + 'Z').toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
-function receiptText(o, s) {
+function receiptText(o, s, via) {
   const L = '-'.repeat(32);
   return [
+    via ? `*** ${via} ***` : null,
     (s.restaurant_name || '').toUpperCase(), `PEDIDO #${o.id}`, dataBR(o.created_at), L,
     `CLIENTE: ${o.name || '-'}`, `TEL: ${o.phone || '-'}`, `ENTREGA: ${o.address || '-'}`, L,
     String(o.items || '').replace(/R\$ (\d+)\.(\d{2})/g, 'R$ $1,$2'), L,
@@ -147,7 +148,8 @@ function printAuth(req, res, next) {
 app.get('/print/queue', printAuth, (_req, res) => {
   const s = getSettings();
   const list = db.prepare(`SELECT o.*, c.name, c.phone FROM orders o JOIN contacts c ON c.id = o.contact_id WHERE o.printed = 0 ORDER BY o.id LIMIT 5`).all()
-    .map((o) => ({ id: String(o.id), text: receiptText(o, s) }));
+    .flatMap((o) => [[1, 'VIA DO RESTAURANTE'], [2, 'VIA DO MOTOBOY']]
+      .filter(([bit]) => !(o.vias_ok & bit)).map(([bit, via]) => ({ id: `${o.id}-${bit}`, text: receiptText(o, s, via) })));
   if (printTestPending) {
     list.unshift({ id: 'teste', text: receiptText({ id: 'TESTE', created_at: new Date().toISOString().slice(0, 19).replace('T', ' '), name: 'Cliente Teste', phone: '5551999999999',
       address: 'Rua Exemplo, 123 - Centro', items: '1x Picanha — R$ 99.90\n1x Maionese 400g — R$ 16.90', delivery_fee: 6, total: 122.8, payment: 'Pix', notes: 'IMPRESSÃO DE TESTE' }, s) });
@@ -156,7 +158,11 @@ app.get('/print/queue', printAuth, (_req, res) => {
 });
 app.post('/print/done/:id', printAuth, (req, res) => {
   if (req.params.id === 'teste') printTestPending = false;
-  else db.prepare('UPDATE orders SET printed = 1 WHERE id = ?').run(req.params.id);
+  else {
+    const [id, bit] = req.params.id.split('-').map(Number);
+    db.prepare('UPDATE orders SET vias_ok = vias_ok | ? WHERE id = ?').run(bit || 3, id);
+    db.prepare('UPDATE orders SET printed = 1 WHERE id = ? AND vias_ok = 3').run(id);
+  }
   res.json({ ok: true });
 });
 
@@ -286,7 +292,7 @@ const orderSql = `SELECT o.*, c.name, c.phone FROM orders o JOIN contacts c ON c
 api.get('/orders/to-print', (_req, res) => res.json(db.prepare(`${orderSql} WHERE o.printed = 0 ORDER BY o.id`).all()));
 api.get('/orders/:id', (req, res) => res.json(db.prepare(`${orderSql} WHERE o.id = ?`).get(req.params.id) || null));
 api.post('/orders/:id/printed', (req, res) => { db.prepare('UPDATE orders SET printed = 1 WHERE id = ?').run(req.params.id); res.json({ ok: true }); });
-api.post('/orders/:id/reprint', (req, res) => { db.prepare('UPDATE orders SET printed = 0 WHERE id = ?').run(req.params.id); res.json({ ok: true }); });
+api.post('/orders/:id/reprint', (req, res) => { db.prepare('UPDATE orders SET printed = 0, vias_ok = 0 WHERE id = ?').run(req.params.id); res.json({ ok: true }); });
 api.post('/print-test', (_req, res) => { printTestPending = true; res.json({ ok: true, agentOnline: Date.now() - agentSeenAt < 30000 }); });
 api.get('/print-status', (_req, res) => res.json({ agentOnline: Date.now() - agentSeenAt < 30000 }));
 
