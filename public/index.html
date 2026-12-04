@@ -138,6 +138,13 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
         <button class="sec" style="margin-top:8px" onclick="postStatus()">📢 Postar nos status do WhatsApp</button>
         <button class="ghost" onclick="delMenuPhoto()">Remover foto</button></div>
     </div></div>
+  <div class="card" style="margin-bottom:16px"><h3>📢 Status do WhatsApp</h3>
+    <p class="muted" style="margin-top:-6px">O botão "Postar nos status" manda, nesta ordem: a foto do cardápio do dia, as imagens abaixo e o texto final.</p>
+    <div id="stList" class="row" style="flex-wrap:wrap;gap:10px"></div>
+    <label>Adicionar imagem</label><input type="file" id="stFile" accept="image/jpeg,image/png" onchange="addStatusImg()">
+    <label>Texto final do status</label><textarea id="stText" rows="2"></textarea>
+    <div class="row" style="margin-top:8px"><button class="sec" onclick="saveStatusText()">Salvar texto</button><button onclick="postStatus()">📢 Postar nos status agora</button></div>
+  </div>
   <div class="card"><h3>🍢 Cardápio dos assados</h3><p class="muted" style="margin-top:-6px">Dia sem foto = dia só de assados: a Clara vende só o que estiver ligado aqui. Com foto = dia de marmita.</p>
     <div class="row" style="flex-wrap:wrap;margin-bottom:10px"><button onclick="setAll(1)">Ligar tudo</button><button class="sec" onclick="setAll(0)">Desligar tudo</button></div>
     <div style="overflow:auto"><table><thead><tr><th>Hoje</th><th>Item</th><th>Descrição</th><th>Categoria</th><th>Preço (R$)</th><th></th></tr></thead><tbody id="menuBody"></tbody></table></div>
@@ -359,16 +366,27 @@ async function sendMenuPhoto() {
   $('#mpFile').value = ''; loadMenuPhoto();
 }
 async function saveMenuText() { await api('/menu-photo-text', { method: 'PUT', body: { text: $('#mpText').value } }); toast('✔ Cardápio de hoje salvo'); }
+async function loadStatusExtras() {
+  const r = await api('/status-extras');
+  $('#stList').innerHTML = r.files.map((f) => `<div style="position:relative"><img src="/uploads/${esc(f)}" style="width:110px;height:110px;object-fit:cover;border-radius:10px;display:block"><button class="ghost" title="Remover" style="position:absolute;top:2px;right:2px;background:#fff" onclick="delStatusImg('${esc(f)}')">✕</button></div>`).join('') || '<span class="muted">Nenhuma imagem extra.</span>';
+  if (document.activeElement !== $('#stText')) $('#stText').value = r.text;
+}
+async function addStatusImg() {
+  try { const r = await api('/status-extras', { method: 'POST', body: { data: await readFile($('#stFile')) } }); if (r.error) throw new Error(r.error); toast('Imagem adicionada'); } catch (e) { toast(e.message, 1); }
+  $('#stFile').value = ''; loadStatusExtras();
+}
+async function delStatusImg(f) { if (confirm('Remover esta imagem dos status?')) { await api('/status-extras/' + encodeURIComponent(f), { method: 'DELETE' }); loadStatusExtras(); } }
+async function saveStatusText() { await api('/settings', { method: 'PUT', body: { status_text: $('#stText').value } }); toast('✔ Texto salvo'); }
 async function postStatus() {
   const caption = prompt('Legenda do status (pode deixar em branco):', 'Cardápio de hoje 😋 Peça pelo WhatsApp!');
   if (caption === null) return;
-  toast('📢 Postando nos status...');
+  toast('📢 Postando nos status... (leva uns segundos)');
   const r = await api('/menu-photo/status', { method: 'POST', body: { caption } });
   r.error ? toast(r.error, 1) : toast(`📢 Postado nos status (${r.total} contatos podem ver)`);
 }
 async function delMenuPhoto() { await api('/menu-photo', { method: 'DELETE' }); loadMenuPhoto(); }
 async function loadMenu() {
-  loadMenuPhoto();
+  loadMenuPhoto(); loadStatusExtras();
   const items = await api('/menu');
   $('#menuBody').innerHTML = items.map((i) => `<tr data-id="${i.id}">
     <td><label class="sw"><input type="checkbox" ${i.available ? 'checked' : ''} onchange="saveItem(${i.id})"><span></span></label></td>

@@ -84,6 +84,7 @@ const DEFAULT_SETTINGS = {
   payment_methods: 'Pix, dinheiro, cartão na entrega',
   pix_key: '',
   instagram: '',
+  status_text: 'Já estamos aceitando encomendas! 📲 Faça a sua pelo WhatsApp.',
   weekday_prices: '- Marmita c/1 carne: R$ 22,90\n- Marmita c/2 carnes: R$ 27,90\n- Buffet c/1 carne: R$ 24,90\n- Buffet c/2 carnes: R$ 29,90',
   sunday_prices: '- Marmita c/1 carne: R$ 25,90\n- Marmita c/2 carnes: R$ 30,90\n- Buffet livre: R$ 36,90\n- Almoço c/1 carne: R$ 27,90\n- Almoço c/2 carnes: R$ 32,90',
   delivery_area: '',
@@ -104,6 +105,15 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_menu_v1'").get()) {
   const add = db.prepare('INSERT INTO menu_items (category, name, price, description, available) VALUES (?, ?, ?, ?, 1)');
   for (const [cat, name, price, desc] of require('./seed-menu')) if (!exists.get(name)) add.run(cat, name, price, desc);
   db.prepare("INSERT INTO settings (key, value) VALUES ('seed_menu_v1', '1')").run();
+}
+
+// Imagens fixas dos status (cartões fidelidade): copiadas uma vez para a pasta de fotos
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_status_v1'").get()) {
+  const dir = path.join(__dirname, 'status-padrao');
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(jpe?g|png)$/i.test(f)).sort() : [];
+  for (const f of files) fs.copyFileSync(path.join(dir, f), path.join(UPLOAD_DIR, 'status-' + f));
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('status_extras', ?)").run(JSON.stringify(files.map((f) => 'status-' + f)));
+  db.prepare("INSERT INTO settings (key, value) VALUES ('seed_status_v1', '1')").run();
 }
 
 function getSettings() {

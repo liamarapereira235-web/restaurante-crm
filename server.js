@@ -321,12 +321,37 @@ api.post('/menu-photo', (req, res) => {
     .then((t) => { set.run('menu_photo_text', t); res.json({ ok: true, text: t }); })
     .catch((e) => { console.error('Erro ao ler foto do cardápio:', e.message); res.json({ ok: true, text: '', readError: e.message }); });
 });
+const extras = () => { try { return JSON.parse(getSettings().status_extras || '[]'); } catch { return []; } };
+// Posta nos status: foto do cardápio do dia, depois as imagens fixas (fidelidade) e o texto de encomendas
 api.post('/menu-photo/status', async (req, res) => {
   const s = getSettings();
   if (!s.menu_photo) return res.json({ error: 'Coloque a foto do cardápio primeiro' });
-  const contacts = db.prepare("SELECT phone, jid FROM contacts WHERE opt_out = 0").all();
-  try { await wa.postStatus(path.join(UPLOAD_DIR, s.menu_photo), String(req.body.caption || ''), contacts); res.json({ ok: true, total: contacts.length }); }
-  catch (e) { res.json({ error: e.message }); }
+  const contacts = db.prepare('SELECT phone, jid FROM contacts WHERE opt_out = 0').all();
+  const pause = () => new Promise((r) => setTimeout(r, 2500));
+  try {
+    await wa.postStatus(path.join(UPLOAD_DIR, s.menu_photo), String(req.body.caption || ''), contacts);
+    for (const f of extras()) {
+      if (!fs.existsSync(path.join(UPLOAD_DIR, f))) continue;
+      await pause(); await wa.postStatus(path.join(UPLOAD_DIR, f), '', contacts);
+    }
+    if (s.status_text?.trim()) { await pause(); await wa.postStatus(null, s.status_text.trim(), contacts); }
+    res.json({ ok: true, total: contacts.length });
+  } catch (e) { res.json({ error: e.message }); }
+});
+api.get('/status-extras', (_req, res) => res.json({ files: extras(), text: getSettings().status_text || '' }));
+api.post('/status-extras', (req, res) => {
+  const m = /^data:image\/(jpeg|png);base64,(.+)$/.exec(req.body.data || '');
+  if (!m) return res.status(400).json({ error: 'Envie uma foto JPG ou PNG' });
+  const file = `status-${Date.now()}.${m[1] === 'jpeg' ? 'jpg' : 'png'}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, file), Buffer.from(m[2], 'base64'));
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('status_extras', ?)").run(JSON.stringify([...extras(), file]));
+  res.json({ ok: true });
+});
+api.delete('/status-extras/:file', (req, res) => {
+  const f = path.basename(req.params.file);
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('status_extras', ?)").run(JSON.stringify(extras().filter((x) => x !== f)));
+  fs.rmSync(path.join(UPLOAD_DIR, f), { force: true });
+  res.json({ ok: true });
 });
 api.put('/menu-photo-text', (req, res) => { db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('menu_photo_text', ?)").run(String(req.body.text || '')); res.json({ ok: true }); });
 api.delete('/menu-photo', (_req, res) => { db.prepare("UPDATE settings SET value = '' WHERE key IN ('menu_photo', 'menu_photo_date', 'menu_photo_text')").run(); res.json({ ok: true }); });

@@ -151,10 +151,14 @@ async function sendImage(jid, localPath, caption = '') {
 }
 
 // Posta uma foto no status do WhatsApp, visível para os contatos da lista
+// localPath = foto (ou null para status só de texto)
 async function postStatus(localPath, caption, jids) {
   ensure();
   const me = sock.user?.id ? [B.jidNormalizedUser(sock.user.id)] : [];
-  await sock.sendMessage('status@broadcast', { image: fs.readFileSync(localPath), caption }, { statusJidList: [...new Set([...me, ...jids])], broadcast: true });
+  const content = localPath ? { image: fs.readFileSync(localPath), caption } : { text: caption };
+  const opts = { statusJidList: [...new Set([...me, ...jids])], broadcast: true };
+  if (!localPath) { opts.backgroundColor = '#e8590c'; opts.font = 1; }
+  await sock.sendMessage('status@broadcast', content, opts);
 }
 
 // Desconecta e apaga a sessão salva: o sistema gera um QR code novo em seguida
