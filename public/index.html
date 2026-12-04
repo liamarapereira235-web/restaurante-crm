@@ -403,7 +403,7 @@ function watchStatus() {
     if (!l.running) { clearInterval(t); $('#stBtn').disabled = false; toast(l.msg, /Erros/.test(l.msg)); }
   }, 2000);
 }
-async function delMenuPhoto() { await api('/menu-photo', { method: 'DELETE' }); loadMenuPhoto(); }
+async function delMenuPhoto() { await api('/menu-photo', { method: 'DELETE' }); loadMenuPhoto(); loadStatusExtras(); }
 async function loadMenu() {
   loadMenuPhoto(); loadStatusExtras();
   const items = await api('/menu');

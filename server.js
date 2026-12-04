@@ -391,7 +391,16 @@ api.delete('/status-extras/:file', (req, res) => {
   res.json({ ok: true });
 });
 api.put('/menu-photo-text', (req, res) => { db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('menu_photo_text', ?)").run(String(req.body.text || '')); res.json({ ok: true }); });
-api.delete('/menu-photo', (_req, res) => { db.prepare("UPDATE settings SET value = '' WHERE key IN ('menu_photo', 'menu_photo_date', 'menu_photo_text')").run(); res.json({ ok: true }); });
+api.delete('/menu-photo', (_req, res) => {
+  db.prepare("UPDATE settings SET value = '' WHERE key IN ('menu_photo', 'menu_photo_date', 'menu_photo_text')").run();
+  // Também tira das imagens do status as que foram adicionadas hoje (ex.: cópia do cardápio)
+  const dia = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const hoje = dia(Date.now());
+  const tirar = extras().filter((f) => { const m = /^status-(\d{13})\./.exec(f); return m && dia(+m[1]) === hoje; });
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('status_extras', ?)").run(JSON.stringify(extras().filter((f) => !tirar.includes(f))));
+  for (const f of tirar) fs.rmSync(path.join(UPLOAD_DIR, f), { force: true });
+  res.json({ ok: true });
+});
 api.get('/menu-photo', (_req, res) => { const s = getSettings(); res.json({ url: s.menu_photo ? '/uploads/' + s.menu_photo : null, date: s.menu_photo_date || '', today: clara.fotoDeHoje(s), text: s.menu_photo_text || '' }); });
 
 // Impressão de pedidos
