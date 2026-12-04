@@ -139,10 +139,10 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
         <button class="ghost" onclick="delMenuPhoto()">Remover foto</button></div>
     </div></div>
   <div class="card" style="margin-bottom:16px"><h3>📢 Status do WhatsApp</h3>
-    <p class="muted" style="margin-top:-6px">O botão "Postar nos status" manda, nesta ordem: a foto do cardápio do dia, as imagens abaixo e o texto final.</p>
+    <p class="muted" style="margin-top:-6px">O botão "Postar nos status" manda, nesta ordem: 1º a foto do cardápio do dia, 2º o texto de encomendas, 3º as imagens abaixo.</p>
     <div id="stList" class="row" style="flex-wrap:wrap;gap:10px"></div>
     <label>Adicionar imagem</label><input type="file" id="stFile" accept="image/jpeg,image/png" onchange="addStatusImg()">
-    <label>Texto final do status</label><textarea id="stText" rows="2"></textarea>
+    <label>Texto que vai logo depois do cardápio</label><textarea id="stText" rows="2"></textarea>
     <div class="row" style="margin-top:8px"><button class="sec" onclick="saveStatusText()">Salvar texto</button><button onclick="postStatus()">📢 Postar nos status agora</button></div>
   </div>
   <div class="card"><h3>🍢 Cardápio dos assados</h3><p class="muted" style="margin-top:-6px">Dia sem foto = dia só de assados: a Clara vende só o que estiver ligado aqui. Com foto = dia de marmita.</p>

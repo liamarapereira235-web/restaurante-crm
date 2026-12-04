@@ -322,7 +322,7 @@ api.post('/menu-photo', (req, res) => {
     .catch((e) => { console.error('Erro ao ler foto do cardápio:', e.message); res.json({ ok: true, text: '', readError: e.message }); });
 });
 const extras = () => { try { return JSON.parse(getSettings().status_extras || '[]'); } catch { return []; } };
-// Posta nos status: foto do cardápio do dia, depois as imagens fixas (fidelidade) e o texto de encomendas
+// Posta nos status: 1º foto do cardápio do dia, 2º texto de encomendas, depois as imagens fixas (fidelidade)
 api.post('/menu-photo/status', async (req, res) => {
   const s = getSettings();
   if (!s.menu_photo) return res.json({ error: 'Coloque a foto do cardápio primeiro' });
@@ -330,11 +330,12 @@ api.post('/menu-photo/status', async (req, res) => {
   const pause = () => new Promise((r) => setTimeout(r, 2500));
   try {
     await wa.postStatus(path.join(UPLOAD_DIR, s.menu_photo), String(req.body.caption || ''), contacts);
+    // Logo depois do cardápio: o texto de encomendas; depois as outras imagens
+    if (s.status_text?.trim()) { await pause(); await wa.postStatus(null, s.status_text.trim(), contacts); }
     for (const f of extras()) {
       if (!fs.existsSync(path.join(UPLOAD_DIR, f))) continue;
       await pause(); await wa.postStatus(path.join(UPLOAD_DIR, f), '', contacts);
     }
-    if (s.status_text?.trim()) { await pause(); await wa.postStatus(null, s.status_text.trim(), contacts); }
     res.json({ ok: true, total: contacts.length });
   } catch (e) { res.json({ error: e.message }); }
 });
