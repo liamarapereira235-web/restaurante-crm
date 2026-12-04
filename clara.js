@@ -122,6 +122,14 @@ function hoje() {
 }
 
 // Antes da hora de início das entregas, os pedidos são encomenda
+const horaAgora = () => Number(new Date().toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false })) % 24;
+// Depois da hora de fechamento da cozinha: não vende comida, oferece o açougue
+const horaFecha = (s) => {
+  if (String(s.close_hour ?? '').trim() !== '') return Number(s.close_hour);
+  const m = [...String(s.hours || '').matchAll(/(\d{1,2})\s*h/gi)].pop(); // ex: "das 11h às 15h" -> 15
+  return m ? Number(m[1]) : null;
+};
+const cozinhaFechada = (s) => horaFecha(s) != null && horaAgora() >= horaFecha(s);
 const antesDasEntregas = (s) => Number(new Date().toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false })) % 24 < Number(s.delivery_start || 0);
 
 // A foto só vale no dia em que foi colocada (o cardápio muda todo dia)
@@ -144,7 +152,7 @@ function contexto(s, contact) {
   const taxa = taxaHoje(s);
   return `Agora: ${hoje().texto} (horário de Brasília). Você já sabe a data: nunca pergunte o dia ao cliente.
 Taxa de entrega HOJE: ${taxa ? brl(taxa) : 'GRÁTIS'}.
-${antesDasEntregas(s) ? `AGORA AINDA NÃO SAEM ENTREGAS: as entregas começam às ${s.delivery_start}h. Pedidos feitos agora são ENCOMENDA (anote normalmente com registrar_pedido) e avise o cliente, de forma curta, que o pedido sai a partir das ${s.delivery_start}h.` : `Entregas saindo normalmente agora.`}
+${cozinhaFechada(s) ? `A COZINHA JÁ FECHOU HOJE (os pedidos de comida vão até as ${horaFecha(s)}h). NÃO mande cardápio, foto do cardápio nem anote pedido de comida. Responda que estamos atendendo sim, mas a cozinha já encerrou por hoje, e pergunte se o cliente quer alguma coisa do AÇOUGUE (carnes). Se ele quiser, anote de forma curta o que ele quer (carne, quantidade em kg, se é para retirar ou entregar) e use transferir_para_atendente com o pedido do açougue no motivo, avisando que um atendente já confirma valores e disponibilidade. Não invente preços de carne do açougue.` : antesDasEntregas(s) ? `AGORA AINDA NÃO SAEM ENTREGAS: as entregas começam às ${s.delivery_start}h. Pedidos feitos agora são ENCOMENDA (anote normalmente com registrar_pedido) e avise o cliente, de forma curta, que o pedido sai a partir das ${s.delivery_start}h.` : `Entregas saindo normalmente agora.`}
 Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Peça o nome junto com o que faltar (uma vez só) e use em nome_cliente. Se o cliente já disse o nome nesta conversa, não pergunte de novo.
 ${fotoDeHoje(s) && s.menu_photo_text?.trim()
     ? 'HOJE É DIA DE MARMITA/BUFFET: venda só o que está no cardápio da foto abaixo.'
@@ -248,6 +256,7 @@ async function runTool(name, input, contact) {
     case 'consultar_cardapio':
       return menuText();
     case 'enviar_foto_cardapio': {
+      if (cozinhaFechada(s)) return 'A cozinha já fechou hoje: NÃO mande cardápio. Ofereça o açougue.';
       if (!fotoDeHoje(s)) return 'Não há foto do cardápio de hoje. Mande a lista do CARDÁPIO DE HOJE em texto.';
       const ja = db.prepare("SELECT 1 FROM messages WHERE contact_id = ? AND text LIKE '📷 Foto do cardápio%' AND created_at >= datetime('now', '-12 hours')").get(contact.id);
       if (ja) return 'A foto do cardápio já foi enviada para este cliente hoje. Não envie de novo; só responda a dúvida.';

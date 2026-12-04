@@ -209,6 +209,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
   <div class="grid">
   <div class="card"><h3>Restaurante</h3>
     <label>Nome</label><input data-k="restaurant_name"><label>Horário de funcionamento</label><input data-k="hours">
+    <label>Cozinha fecha às (hora; depois disso a Clara não manda cardápio e oferece o açougue)</label><input data-k="close_hour" type="number" min="0" max="24" style="width:100px" placeholder="auto">
     <label>Entregas começam às (hora; antes disso é encomenda)</label><input data-k="delivery_start" type="number" min="0" max="23" style="width:100px">
     <label>Taxa de entrega por dia (R$, 0 = grátis)</label>
     <div class="fees"><span>Seg<input data-k="fee_1"></span><span>Ter<input data-k="fee_2"></span><span>Qua<input data-k="fee_3"></span><span>Qui<input data-k="fee_4"></span><span>Sex<input data-k="fee_5"></span><span>Sáb<input data-k="fee_6"></span><span>Dom<input data-k="fee_0"></span></div>
