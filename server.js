@@ -329,6 +329,11 @@ api.post('/menu-photo/status', async (req, res) => {
   if (!s.menu_photo) return res.json({ error: 'Coloque a foto do cardápio primeiro' });
   if (wa.status().status !== 'conectado') return res.json({ error: 'WhatsApp desconectado. Conecte no menu WhatsApp.' });
   if (statusLog.running) return res.json({ error: 'Já está postando, aguarde.' });
+  // Evita postar o mesmo cardápio duas vezes sem querer
+  if (!req.body.force && s.status_last_photo === s.menu_photo && Date.now() - Number(s.status_last_at || 0) < 6 * 3600e3)
+    return res.json({ confirm: 'Este cardápio já foi postado nos status hoje. Postar de novo?' });
+  const up = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
+  up.run('status_last_photo', s.menu_photo); up.run('status_last_at', String(Date.now()));
   // Status precisa do número de telefone de cada contato (não do identificador interno)
   const contacts = db.prepare('SELECT phone FROM contacts WHERE opt_out = 0').all().filter((c) => /^\d{10,15}$/.test(c.phone));
   const fila = [[path.join(UPLOAD_DIR, s.menu_photo), String(req.body.caption || ''), 'cardápio']];
