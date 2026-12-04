@@ -144,6 +144,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
     <label>Adicionar imagem</label><input type="file" id="stFile" accept="image/jpeg,image/png" onchange="addStatusImg()">
     <label>Texto que vai logo depois do cardápio</label><textarea id="stText" rows="2"></textarea>
     <div class="row" style="margin-top:8px"><button class="sec" onclick="saveStatusText()">Salvar texto</button><button onclick="postStatus()">📢 Postar nos status agora</button></div>
+    <p id="stLog" class="muted"></p>
   </div>
   <div class="card"><h3>🍢 Cardápio dos assados</h3><p class="muted" style="margin-top:-6px">Dia sem foto = dia só de assados: a Clara vende só o que estiver ligado aqui. Com foto = dia de marmita.</p>
     <div class="row" style="flex-wrap:wrap;margin-bottom:10px"><button onclick="setAll(1)">Ligar tudo</button><button class="sec" onclick="setAll(0)">Desligar tudo</button></div>
@@ -370,6 +371,7 @@ async function loadStatusExtras() {
   const r = await api('/status-extras');
   $('#stList').innerHTML = r.files.map((f) => `<div style="position:relative"><img src="/uploads/${esc(f)}" style="width:110px;height:110px;object-fit:cover;border-radius:10px;display:block"><button class="ghost" title="Remover" style="position:absolute;top:2px;right:2px;background:#fff" onclick="delStatusImg('${esc(f)}')">✕</button></div>`).join('') || '<span class="muted">Nenhuma imagem extra.</span>';
   if (document.activeElement !== $('#stText')) $('#stText').value = r.text;
+  const l = await api('/menu-photo/status'); $('#stLog').textContent = l.msg ? 'Último envio: ' + l.msg : '';
 }
 async function addStatusImg() {
   try { const r = await api('/status-extras', { method: 'POST', body: { data: await readFile($('#stFile')) } }); if (r.error) throw new Error(r.error); toast('Imagem adicionada'); } catch (e) { toast(e.message, 1); }
@@ -382,7 +384,12 @@ async function postStatus() {
   if (caption === null) return;
   toast('📢 Postando nos status... (leva uns segundos)');
   const r = await api('/menu-photo/status', { method: 'POST', body: { caption } });
-  r.error ? toast(r.error, 1) : toast(`📢 Postado nos status (${r.total} contatos podem ver)`);
+  if (r.error) return toast(r.error, 1);
+  toast(`📢 Postando ${r.itens} status para ${r.total} contatos...`);
+  const t = setInterval(async () => {
+    const l = await api('/menu-photo/status'); $('#stLog').textContent = l.msg;
+    if (!l.running) { clearInterval(t); toast(l.msg, /Erros/.test(l.msg)); }
+  }, 2000);
 }
 async function delMenuPhoto() { await api('/menu-photo', { method: 'DELETE' }); loadMenuPhoto(); }
 async function loadMenu() {

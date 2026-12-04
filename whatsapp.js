@@ -36,7 +36,7 @@ const typing = (contact) => { if (mode() === 'qr') qr.typing(jidOf(contact)); };
 
 async function postStatus(localPath, caption, contacts) {
   if (mode() !== 'qr') throw new Error('Status só funciona com a conexão por QR code');
-  return qr.postStatus(localPath, caption, contacts.map(jidOf));
+  return qr.postStatus(localPath, caption, contacts.map((c) => `${c.phone}@s.whatsapp.net`));
 }
 
 module.exports = { postStatus, typing, mode, status, sendText, sendImage, sendTemplate, start, logout: qr.logout, pairCode: qr.pairCode };
