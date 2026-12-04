@@ -17,6 +17,12 @@ const MODEL = 'claude-haiku-5-5'; // mais barato; troque para 'claude-sonnet-5-5
 
 const tools = [
   {
+    name: 'enviar_foto_cardapio',
+    description: 'Envia ao cliente a FOTO do cardápio de hoje. Use quando o cliente pedir o cardápio, perguntar o que tem hoje ou quiser ver as opções.',
+    strict: true,
+    input_schema: { type: 'object', properties: {}, required: [], additionalProperties: false },
+  },
+  {
     name: 'consultar_cardapio',
     description: 'Retorna os itens (espetos etc.) disponíveis HOJE com preços. Use sempre antes de oferecer, confirmar itens ou calcular valores.',
     strict: true,
@@ -88,6 +94,9 @@ function hoje() {
   return { dow, texto: `${DIAS[dow]}, ${data}, ${hora}` };
 }
 
+// A foto só vale no dia em que foi colocada (o cardápio muda todo dia)
+const fotoDeHoje = (s) => !!s.menu_photo && s.menu_photo_date === new Date().toLocaleDateString('pt-BR', { timeZone: TZ }) && fs.existsSync(path.join(UPLOAD_DIR, s.menu_photo));
+
 const brl = (v) => `R$ ${Number(v).toFixed(2).replace('.', ',')}`;
 function taxaHoje(s) {
   const v = s[`fee_${hoje().dow}`] ?? s.delivery_fee;
@@ -124,7 +133,7 @@ Como atender:
 - Formatação do WhatsApp: para negrito use *um asterisco* (nunca **dois**), não use # nem títulos markdown. Listas com hífen ou emoji.
 - Preços com vírgula: R$ 72,90.
 - Mensagens que começam com 🎤 são áudios do cliente transcritos automaticamente; podem ter pequenos erros. Interprete pelo contexto e pelo cardápio; só pergunte se for impossível entender.
-- Quando o cliente pedir o cardápio, liste os itens disponíveis hoje com os preços.
+- Quando o cliente pedir o cardápio ou perguntar o que tem hoje, use enviar_foto_cardapio (se não houver foto, liste os itens disponíveis com os preços).
 - Consulte o cardápio com a ferramenta antes de citar itens ou preços. Nunca invente itens, preços ou prazos.
 - SEJA DIRETA, SEM ENROLAÇÃO. Para fechar o pedido você só precisa de: itens, nome, endereço (ou retirada) e forma de pagamento.
 - Se faltar alguma dessas coisas, peça TUDO o que falta em UMA única mensagem curta. Nunca pergunte o que o cliente já disse. Não peça ponto de referência, complemento, CEP nem troco.
@@ -160,6 +169,18 @@ async function runTool(name, input, contact) {
   switch (name) {
     case 'consultar_cardapio':
       return menuText();
+    case 'enviar_foto_cardapio': {
+      if (!fotoDeHoje(s)) return 'Não há foto do cardápio de hoje. Use consultar_cardapio e mande a lista em texto.';
+      const ja = db.prepare("SELECT 1 FROM messages WHERE contact_id = ? AND text LIKE '📷 Foto do cardápio%' AND created_at >= datetime('now', '-12 hours')").get(contact.id);
+      if (ja) return 'A foto do cardápio já foi enviada para este cliente hoje. Não envie de novo; só responda a dúvida.';
+      try {
+        const id = await wa.sendImage(contact, publicUrl('/uploads/' + s.menu_photo), path.join(UPLOAD_DIR, s.menu_photo), '');
+        addMessage(contact.id, 'out', 'clara', '📷 Foto do cardápio do dia', id);
+        return 'Foto do cardápio enviada. Não liste o cardápio em texto; responda curto (ex: "Esse é o cardápio de hoje! O que vai querer?").';
+      } catch (e) {
+        return `Não consegui enviar a foto (${e.message}). Use consultar_cardapio e mande a lista em texto.`;
+      }
+    }
     case 'registrar_pedido': {
       const menu = db.prepare('SELECT name, price, category FROM menu_items WHERE available = 1').all();
       const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(espeto|espetos)( de)? /, '').trim();
@@ -273,4 +294,4 @@ async function reply(contact) {
   return null;
 }
 
-module.exports = { reply, menuText, publicUrl };
+module.exports = { reply, menuText, publicUrl, fotoDeHoje };

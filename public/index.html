@@ -98,7 +98,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
   <div class="logo"><i>🔥</i><b id="brand">CRM</b></div>
   <a href="#conversas" class="on">💬 Conversas</a>
   <a href="#pipeline">📋 Funil de pedidos</a>
-  <a href="#cardapio">🍢 Espetos do dia</a>
+  <a href="#cardapio">🍢 Cardápio do dia</a>
   <a href="#disparos">📣 Disparos</a>
   <a href="#contatos">🧾 Pedidos</a>
   <a href="#config">⚙️ Configurações</a>
@@ -125,8 +125,16 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
 
 <section id="p-pipeline" class="page"><div class="head"><h2>Funil de pedidos</h2><p class="muted">Arraste os cartões entre as colunas. Duplo clique abre a conversa.</p></div><div id="kanban"></div></section>
 
-<section id="p-cardapio" class="page"><div class="head"><h2>Espetos do dia</h2><p class="muted">Ligue só o que tem hoje. A Clara só oferece o que estiver ligado.</p></div>
-  <div class="card">
+<section id="p-cardapio" class="page"><div class="head"><h2>Cardápio do dia</h2><p class="muted">Coloque a foto de hoje e ligue só o que tem. A Clara manda a foto quando o cliente pedir o cardápio.</p></div>
+  <div class="card" style="margin-bottom:16px"><h3>📷 Foto do cardápio de hoje</h3>
+    <div class="row" style="align-items:flex-start;flex-wrap:wrap;gap:16px">
+      <div id="mpPrev" style="width:180px;min-height:120px;border-radius:12px;background:#f4efea;display:grid;place-items:center;overflow:hidden" class="muted">Sem foto</div>
+      <div style="flex:1;min-width:220px"><p id="mpStatus" style="margin-top:0"></p>
+        <input type="file" id="mpFile" accept="image/jpeg,image/png" onchange="sendMenuPhoto()">
+        <p class="muted">A foto vale só para o dia em que foi colocada. Amanhã, coloque a nova (se não colocar, a Clara manda a lista em texto).</p>
+        <button class="ghost" onclick="delMenuPhoto()">Remover foto</button></div>
+    </div></div>
+  <div class="card"><h3>🍢 Itens e preços</h3><p class="muted" style="margin-top:-6px">A Clara usa esta lista para os preços dos pedidos.</p>
     <div class="row" style="flex-wrap:wrap;margin-bottom:10px"><button onclick="setAll(1)">Ligar tudo</button><button class="sec" onclick="setAll(0)">Desligar tudo</button></div>
     <div style="overflow:auto"><table><thead><tr><th>Hoje</th><th>Item</th><th>Descrição</th><th>Categoria</th><th>Preço (R$)</th><th></th></tr></thead><tbody id="menuBody"></tbody></table></div>
     <h3 style="margin-top:20px">Adicionar item</h3>
@@ -325,7 +333,19 @@ async function loadKanban() {
 async function drop(e, stage) { e.currentTarget.classList.remove('over'); await api('/conversations/' + e.dataTransfer.getData('id'), { method: 'PATCH', body: { stage } }); loadKanban(); }
 
 // Espetos
+async function loadMenuPhoto() {
+  const r = await api('/menu-photo');
+  $('#mpPrev').innerHTML = r.url ? `<img src="${r.url}?${Date.now()}" style="width:100%;display:block">` : 'Sem foto';
+  $('#mpStatus').innerHTML = !r.url ? '<span class="badge off">Sem foto</span> Coloque a foto do cardápio de hoje.' : r.today ? '<span class="badge on">✔ Foto de hoje</span> A Clara está enviando esta foto.' : `<span class="badge off">Foto antiga (${esc(r.date)})</span> Coloque a foto de hoje.`;
+}
+async function sendMenuPhoto() {
+  try { const r = await api('/menu-photo', { method: 'POST', body: { data: await readFile($('#mpFile')) } }); if (r.error) throw new Error(r.error); toast('📷 Foto do cardápio atualizada'); }
+  catch (e) { toast(e.message, 1); }
+  $('#mpFile').value = ''; loadMenuPhoto();
+}
+async function delMenuPhoto() { await api('/menu-photo', { method: 'DELETE' }); loadMenuPhoto(); }
 async function loadMenu() {
+  loadMenuPhoto();
   const items = await api('/menu');
   $('#menuBody').innerHTML = items.map((i) => `<tr data-id="${i.id}">
     <td><label class="sw"><input type="checkbox" ${i.available ? 'checked' : ''} onchange="saveItem(${i.id})"><span></span></label></td>

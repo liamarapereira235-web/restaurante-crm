@@ -287,6 +287,24 @@ api.post('/upload', (req, res) => {
   res.json({ file, url: '/uploads/' + file });
 });
 
+// Foto do cardápio do dia
+api.post('/menu-photo', (req, res) => {
+  const m = /^data:image\/(jpeg|png);base64,(.+)$/.exec(req.body.data || '');
+  if (!m) return res.status(400).json({ error: 'Envie uma foto JPG ou PNG' });
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 5 * 1024 * 1024) return res.status(400).json({ error: 'Foto maior que 5 MB' });
+  const file = `cardapio-${Date.now()}.${m[1] === 'jpeg' ? 'jpg' : 'png'}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, file), buf);
+  const old = getSettings().menu_photo;
+  if (old && old !== file) fs.rmSync(path.join(UPLOAD_DIR, old), { force: true });
+  const set = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
+  set.run('menu_photo', file);
+  set.run('menu_photo_date', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }));
+  res.json({ ok: true });
+});
+api.delete('/menu-photo', (_req, res) => { db.prepare("UPDATE settings SET value = '' WHERE key IN ('menu_photo', 'menu_photo_date')").run(); res.json({ ok: true }); });
+api.get('/menu-photo', (_req, res) => { const s = getSettings(); res.json({ url: s.menu_photo ? '/uploads/' + s.menu_photo : null, date: s.menu_photo_date || '', today: clara.fotoDeHoje(s) }); });
+
 // Impressão de pedidos
 const orderSql = `SELECT o.*, c.name, c.phone FROM orders o JOIN contacts c ON c.id = o.contact_id`;
 api.get('/orders/to-print', (_req, res) => res.json(db.prepare(`${orderSql} WHERE o.printed = 0 ORDER BY o.id`).all()));
