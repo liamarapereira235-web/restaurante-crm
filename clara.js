@@ -155,7 +155,7 @@ Taxa de entrega HOJE: ${taxa ? brl(taxa) : 'GRÁTIS'}.
 ${cozinhaFechada(s) ? `A COZINHA JÁ FECHOU HOJE (os pedidos de comida vão até as ${horaFecha(s)}h). NÃO mande cardápio, foto do cardápio nem anote pedido de comida. Responda que estamos atendendo sim, mas a cozinha já encerrou por hoje, e pergunte se o cliente quer alguma coisa do AÇOUGUE (carnes). Se ele quiser, anote de forma curta o que ele quer (carne, quantidade em kg, se é para retirar ou entregar) e use transferir_para_atendente com o pedido do açougue no motivo, avisando que um atendente já confirma valores e disponibilidade. Não invente preços de carne do açougue.` : antesDasEntregas(s) ? `AGORA AINDA NÃO SAEM ENTREGAS: as entregas começam às ${s.delivery_start}h. Pedidos feitos agora são ENCOMENDA (anote normalmente com registrar_pedido) e avise o cliente, de forma curta, que o pedido sai a partir das ${s.delivery_start}h.` : `Entregas saindo normalmente agora.`}
 Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Peça o nome junto com o que faltar (uma vez só) e use em nome_cliente. Se o cliente já disse o nome nesta conversa, não pergunte de novo.
 ${cozinhaFechada(s) ? '' : fotoDeHoje(s) && s.menu_photo_text?.trim()
-    ? 'HOJE É DIA DE MARMITA/BUFFET: venda só o que está no cardápio da foto abaixo.'
+    ? 'HOJE É DIA DE MARMITA/BUFFET: venda só o que está no cardápio da foto abaixo. Os acompanhamentos já vêm na marmita. Em "c/1 carne" ou "c/2 carnes" o cliente escolhe a(s) carne(s) da lista CARNES PARA ESCOLHER: se ele não disse, pergunte junto com o que faltar e anote as carnes na observacao do item (ex: "carnes: bife e galeto").'
     : 'HOJE É DIA SÓ DE ASSADOS (espetos, combos e acompanhamentos da lista abaixo). NÃO tem marmita nem buffet hoje: se o cliente pedir, avise de forma simpática e ofereça os assados.'}
 ${cozinhaFechada(s) ? '' : `CARDÁPIO DE HOJE (já atualizado; não precisa usar consultar_cardapio):\n${menuText()}`}
 
@@ -219,7 +219,21 @@ async function lerFotoCardapio(file) {
     max_tokens: 4000,
     messages: [{ role: 'user', content: [
       { type: 'image', source: { type: 'base64', media_type: file.endsWith('.png') ? 'image/png' : 'image/jpeg', data: buf.toString('base64') } },
-      { type: 'text', text: 'Esta é a foto do cardápio de hoje de um restaurante. Transcreva TODOS os itens com os preços exatamente como estão na foto, um por linha, no formato "- Nome do item: R$ 00,00 (observação, se houver)". Agrupe por categoria se a foto tiver categorias (linha "Categoria:"). Inclua informações gerais importantes (ex: acompanhamentos inclusos, combos, horários). Não invente nada; se algo estiver ilegível, escreva [ilegível]. Responda só com a lista.' },
+      { type: 'text', text: `Esta é a foto do cardápio do dia de um restaurante de marmitas/buffet. Transcreva exatamente o que está na foto, neste formato:
+
+OPÇÕES E PREÇOS:
+- <opção>: R$ 00,00   (TODAS as opções com preço: buffet, marmita, etc. Não pule nenhuma)
+
+VEM NA MARMITA/BUFFET (acompanhamentos):
+<itens sem preço que não são carne, separados por vírgula: arroz, feijão, massa, salada...>
+
+CARNES PARA ESCOLHER:
+<carnes do dia, separadas por vírgula: bife, frango, galeto...>
+
+SOBREMESA: <se houver>
+
+Os itens sem preço são o que vai dentro da marmita/buffet; "c/1 carne" ou "c/2 carnes" quer dizer que o cliente escolhe 1 ou 2 carnes da lista. Não inclua horários. Não invente nada; se algo estiver ilegível, escreva [ilegível]. Responda só com o texto nesse formato.` },
+
     ] }],
   });
   return r.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
