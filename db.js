@@ -83,6 +83,7 @@ const DEFAULT_SETTINGS = {
   fee_0: '12', fee_1: '0', fee_2: '0', fee_3: '0', fee_4: '0', fee_5: '0', fee_6: '6',
   payment_methods: 'Pix, dinheiro, cartão na entrega',
   pix_key: '',
+  instagram: '',
   delivery_area: '',
   extra_instructions: '',
   ai_global: '1',
