@@ -85,7 +85,7 @@ ol{padding-left:20px;line-height:1.8}
 .toast{background:var(--side);color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.2);animation:toastIn .35s cubic-bezier(.2,.8,.2,1);max-width:340px}
 .toast.err{background:var(--bad)}.toast.out{animation:toastOut .3s forwards}
 @keyframes toastIn{from{opacity:0;transform:translateX(30px)}}@keyframes toastOut{to{opacity:0;transform:translateX(30px)}}
-@media(max-width:820px){body{flex-direction:column}nav{width:auto;flex-direction:row;overflow:auto;padding:8px;gap:4px}.logo,.foot{display:none}nav a{white-space:nowrap;margin:0}nav a.on::before{display:none}
+@media(max-width:820px){body{flex-direction:column}nav{width:auto;flex-direction:row;overflow:auto;padding:8px;gap:4px}.logo{display:none}.foot{flex-direction:row;margin:0}.pill{white-space:nowrap}nav a{white-space:nowrap;margin:0}nav a.on::before{display:none}
 main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;max-height:50vh}#chat{min-height:70vh}.grid{grid-template-columns:1fr}.fees{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
@@ -400,7 +400,7 @@ async function loadPrinter() {
 
 // Disparos
 function bModeChange() { const t = $('#bMode').value === 'text'; $('#bTxt').style.display = t ? '' : 'none'; $('#bTpl').style.display = t ? 'none' : ''; }
-async function fillMenu() { const { text } = await api('/menu/text'); $('#bText').value = `Oi {nome}! 🍢 Espetos de hoje:\n\n${text}\n\nÉ só responder aqui para pedir!`; }
+async function fillMenu() { const { text } = await api('/menu/text'); $('#bText').value = `Oi {nome}! 😋 Cardápio de hoje:\n\n${text}\n\nÉ só responder aqui para pedir!`; }
 async function sendBroadcast() {
   const body = { mode: $('#bMode').value, text: $('#bText').value, template: $('#bTemplate').value, language: $('#bLang').value, use_name: $('#bUseName').checked };
   if ($('#bImgMode').value === 'other') { try { body.image = await upload($('#bImgFile')); } catch (e) { return toast(e.message, 1); } }
