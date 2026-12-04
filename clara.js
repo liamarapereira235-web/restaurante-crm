@@ -133,7 +133,7 @@ Como atender:
 - Formatação do WhatsApp: para negrito use *um asterisco* (nunca **dois**), não use # nem títulos markdown. Listas com hífen ou emoji.
 - Preços com vírgula: R$ 72,90.
 - Mensagens que começam com 🎤 são áudios do cliente transcritos automaticamente; podem ter pequenos erros. Interprete pelo contexto e pelo cardápio; só pergunte se for impossível entender.
-- Quando o cliente pedir o cardápio ou perguntar o que tem hoje, use enviar_foto_cardapio (se não houver foto, liste os itens disponíveis com os preços).
+- Quando o cliente pedir o cardápio ou perguntar o que tem hoje, use enviar_foto_cardapio e escreva também, curto, o que tem hoje com os preços (consultar_cardapio). Sempre diga ao cliente o que tem; nunca responda só "veja a foto".
 - Consulte o cardápio com a ferramenta antes de citar itens ou preços. Nunca invente itens, preços ou prazos.
 - SEJA DIRETA, SEM ENROLAÇÃO. Para fechar o pedido você só precisa de: itens, nome, endereço (ou retirada) e forma de pagamento.
 - Se faltar alguma dessas coisas, peça TUDO o que falta em UMA única mensagem curta. Nunca pergunte o que o cliente já disse. Não peça ponto de referência, complemento, CEP nem troco.
@@ -151,7 +151,25 @@ Como atender:
 ${s.extra_instructions ? `\nInstruções do dono do restaurante:\n${s.extra_instructions}\n` : ''}`;
 }
 
+// Lê a foto do cardápio do dia e transcreve itens e preços (feito uma vez, quando a foto é colocada)
+async function lerFotoCardapio(file) {
+  const buf = fs.readFileSync(path.join(UPLOAD_DIR, file));
+  const r = await client.messages.create({
+    model: MODEL,
+    max_tokens: 4000,
+    messages: [{ role: 'user', content: [
+      { type: 'image', source: { type: 'base64', media_type: file.endsWith('.png') ? 'image/png' : 'image/jpeg', data: buf.toString('base64') } },
+      { type: 'text', text: 'Esta é a foto do cardápio de hoje de um restaurante. Transcreva TODOS os itens com os preços exatamente como estão na foto, um por linha, no formato "- Nome do item: R$ 00,00 (observação, se houver)". Agrupe por categoria se a foto tiver categorias (linha "Categoria:"). Inclua informações gerais importantes (ex: acompanhamentos inclusos, combos, horários). Não invente nada; se algo estiver ilegível, escreva [ilegível]. Responda só com a lista.' },
+    ] }],
+  });
+  return r.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+}
+
 function menuText() {
+  const s = getSettings();
+  if (fotoDeHoje(s) && s.menu_photo_text?.trim()) {
+    return `CARDÁPIO DE HOJE (lido da foto do dia; só isto está disponível hoje):\n${s.menu_photo_text.trim()}\n\nEspetos também podem ser pedidos como MEIO ESPETO pela metade do preço do inteiro (registre como "Meio espeto de <nome>" com preco_unitario = metade). No registrar_pedido use os preços deste cardápio.`;
+  }
   const items = db.prepare('SELECT * FROM menu_items WHERE available = 1 ORDER BY (SELECT MIN(id) FROM menu_items m2 WHERE m2.category = menu_items.category), id').all();
   if (!items.length) return 'Nenhum item disponível hoje. Avise o cliente que no momento não há itens disponíveis.';
   let cat = null, out = '';
@@ -176,20 +194,21 @@ async function runTool(name, input, contact) {
       try {
         const id = await wa.sendImage(contact, publicUrl('/uploads/' + s.menu_photo), path.join(UPLOAD_DIR, s.menu_photo), '');
         addMessage(contact.id, 'out', 'clara', '📷 Foto do cardápio do dia', id);
-        return 'Foto do cardápio enviada. Não liste o cardápio em texto; responda curto (ex: "Esse é o cardápio de hoje! O que vai querer?").';
+        return 'Foto do cardápio enviada. Agora escreva também, de forma curta e organizada, o que tem hoje com os preços (use consultar_cardapio) e pergunte o que o cliente vai querer.';
       } catch (e) {
         return `Não consegui enviar a foto (${e.message}). Use consultar_cardapio e mande a lista em texto.`;
       }
     }
     case 'registrar_pedido': {
       const menu = db.prepare('SELECT name, price, category FROM menu_items WHERE available = 1').all();
+      const fotoAtiva = fotoDeHoje(s) && !!s.menu_photo_text?.trim(); // cardápio de hoje vem da foto: vale o preço lido dela
       const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(espeto|espetos)( de)? /, '').trim();
       let total = 0;
       const lines = input.itens.map((it) => {
         // "Meio espeto de X" = metade do preço do espeto inteiro X
         const meio = /^(1\/2|½|meio)( espeto)?( de)? /i.exec(it.nome.trim());
         const base = meio ? it.nome.trim().slice(meio[0].length) : it.nome;
-        const m = menu.find((x) => norm(x.name) === norm(base));
+        const m = fotoAtiva ? null : menu.find((x) => norm(x.name) === norm(base));
         const unit = m ? (meio && m.category === 'Espetos' ? m.price / 2 : m.price) : Number(it.preco_unitario) || 0;
         const sub = unit * it.quantidade;
         total += sub;
@@ -294,4 +313,4 @@ async function reply(contact) {
   return null;
 }
 
-module.exports = { reply, menuText, publicUrl, fotoDeHoje };
+module.exports = { reply, menuText, publicUrl, fotoDeHoje, lerFotoCardapio };

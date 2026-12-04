@@ -125,16 +125,19 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
 
 <section id="p-pipeline" class="page"><div class="head"><h2>Funil de pedidos</h2><p class="muted">Arraste os cartões entre as colunas. Duplo clique abre a conversa.</p></div><div id="kanban"></div></section>
 
-<section id="p-cardapio" class="page"><div class="head"><h2>Cardápio do dia</h2><p class="muted">Coloque a foto de hoje e ligue só o que tem. A Clara manda a foto quando o cliente pedir o cardápio.</p></div>
+<section id="p-cardapio" class="page"><div class="head"><h2>Cardápio do dia</h2><p class="muted">Coloque a foto de hoje: a Clara lê e fala para o cliente o que tem.</p></div>
   <div class="card" style="margin-bottom:16px"><h3>📷 Foto do cardápio de hoje</h3>
     <div class="row" style="align-items:flex-start;flex-wrap:wrap;gap:16px">
       <div id="mpPrev" style="width:180px;min-height:120px;border-radius:12px;background:#f4efea;display:grid;place-items:center;overflow:hidden" class="muted">Sem foto</div>
       <div style="flex:1;min-width:220px"><p id="mpStatus" style="margin-top:0"></p>
         <input type="file" id="mpFile" accept="image/jpeg,image/png" onchange="sendMenuPhoto()">
-        <p class="muted">A foto vale só para o dia em que foi colocada. Amanhã, coloque a nova (se não colocar, a Clara manda a lista em texto).</p>
+        <p class="muted">A foto vale só para o dia em que foi colocada. A Clara lê a foto e fala para o cliente o que tem hoje.</p>
+        <label>O que a Clara leu da foto (confira os preços e corrija se precisar)</label>
+        <textarea id="mpText" rows="8" placeholder="Coloque a foto acima e a Clara preenche aqui sozinha"></textarea>
+        <button class="sec" style="margin-top:8px" onclick="saveMenuText()">Salvar correção</button>
         <button class="ghost" onclick="delMenuPhoto()">Remover foto</button></div>
     </div></div>
-  <div class="card"><h3>🍢 Itens e preços</h3><p class="muted" style="margin-top:-6px">A Clara usa esta lista para os preços dos pedidos.</p>
+  <div class="card"><h3>🍢 Lista fixa de itens</h3><p class="muted" style="margin-top:-6px">Usada só nos dias sem foto do cardápio.</p>
     <div class="row" style="flex-wrap:wrap;margin-bottom:10px"><button onclick="setAll(1)">Ligar tudo</button><button class="sec" onclick="setAll(0)">Desligar tudo</button></div>
     <div style="overflow:auto"><table><thead><tr><th>Hoje</th><th>Item</th><th>Descrição</th><th>Categoria</th><th>Preço (R$)</th><th></th></tr></thead><tbody id="menuBody"></tbody></table></div>
     <h3 style="margin-top:20px">Adicionar item</h3>
@@ -336,13 +339,19 @@ async function drop(e, stage) { e.currentTarget.classList.remove('over'); await 
 async function loadMenuPhoto() {
   const r = await api('/menu-photo');
   $('#mpPrev').innerHTML = r.url ? `<img src="${r.url}?${Date.now()}" style="width:100%;display:block">` : 'Sem foto';
+  if (document.activeElement !== $('#mpText')) $('#mpText').value = r.text || '';
   $('#mpStatus').innerHTML = !r.url ? '<span class="badge off">Sem foto</span> Coloque a foto do cardápio de hoje.' : r.today ? '<span class="badge on">✔ Foto de hoje</span> A Clara está enviando esta foto.' : `<span class="badge off">Foto antiga (${esc(r.date)})</span> Coloque a foto de hoje.`;
 }
 async function sendMenuPhoto() {
-  try { const r = await api('/menu-photo', { method: 'POST', body: { data: await readFile($('#mpFile')) } }); if (r.error) throw new Error(r.error); toast('📷 Foto do cardápio atualizada'); }
+  $('#mpStatus').innerHTML = '⏳ Enviando e lendo a foto... (uns 10 segundos)';
+  try {
+    const r = await api('/menu-photo', { method: 'POST', body: { data: await readFile($('#mpFile')) } }); if (r.error) throw new Error(r.error);
+    toast(r.text ? '📷 Foto lida! Confira os preços abaixo' : '📷 Foto salva, mas não consegui ler: escreva os itens abaixo', !r.text);
+  }
   catch (e) { toast(e.message, 1); }
   $('#mpFile').value = ''; loadMenuPhoto();
 }
+async function saveMenuText() { await api('/menu-photo-text', { method: 'PUT', body: { text: $('#mpText').value } }); toast('✔ Cardápio de hoje salvo'); }
 async function delMenuPhoto() { await api('/menu-photo', { method: 'DELETE' }); loadMenuPhoto(); }
 async function loadMenu() {
   loadMenuPhoto();

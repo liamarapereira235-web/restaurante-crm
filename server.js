@@ -273,7 +273,10 @@ api.post('/menu/all', (req, res) => {
   db.prepare('UPDATE menu_items SET available = ?').run(req.body.available ? 1 : 0);
   res.json({ ok: true });
 });
-api.get('/menu/text', (_req, res) => res.json({ text: clara.menuText() }));
+api.get('/menu/text', (_req, res) => {
+  const s = getSettings();
+  res.json({ text: clara.fotoDeHoje(s) && s.menu_photo_text?.trim() ? s.menu_photo_text.trim() : clara.menuText() });
+});
 
 // Upload de foto (enviada pelo navegador em base64)
 api.post('/upload', (req, res) => {
@@ -300,10 +303,15 @@ api.post('/menu-photo', (req, res) => {
   const set = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
   set.run('menu_photo', file);
   set.run('menu_photo_date', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }));
-  res.json({ ok: true });
+  set.run('menu_photo_text', '');
+  // A Clara lê a foto e transcreve os itens e preços
+  clara.lerFotoCardapio(file)
+    .then((t) => { set.run('menu_photo_text', t); res.json({ ok: true, text: t }); })
+    .catch((e) => { console.error('Erro ao ler foto do cardápio:', e.message); res.json({ ok: true, text: '', readError: e.message }); });
 });
-api.delete('/menu-photo', (_req, res) => { db.prepare("UPDATE settings SET value = '' WHERE key IN ('menu_photo', 'menu_photo_date')").run(); res.json({ ok: true }); });
-api.get('/menu-photo', (_req, res) => { const s = getSettings(); res.json({ url: s.menu_photo ? '/uploads/' + s.menu_photo : null, date: s.menu_photo_date || '', today: clara.fotoDeHoje(s) }); });
+api.put('/menu-photo-text', (req, res) => { db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('menu_photo_text', ?)").run(String(req.body.text || '')); res.json({ ok: true }); });
+api.delete('/menu-photo', (_req, res) => { db.prepare("UPDATE settings SET value = '' WHERE key IN ('menu_photo', 'menu_photo_date', 'menu_photo_text')").run(); res.json({ ok: true }); });
+api.get('/menu-photo', (_req, res) => { const s = getSettings(); res.json({ url: s.menu_photo ? '/uploads/' + s.menu_photo : null, date: s.menu_photo_date || '', today: clara.fotoDeHoje(s), text: s.menu_photo_text || '' }); });
 
 // Impressão de pedidos
 const orderSql = `SELECT o.*, c.name, c.phone FROM orders o JOIN contacts c ON c.id = o.contact_id`;
