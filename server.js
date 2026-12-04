@@ -285,7 +285,9 @@ api.post('/menu/all', (req, res) => {
 });
 api.get('/menu/text', (_req, res) => {
   const s = getSettings();
-  res.json({ text: clara.fotoDeHoje(s) && s.menu_photo_text?.trim() ? s.menu_photo_text.trim() : clara.menuText() });
+  const domingo = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })).getDay() === 0;
+  const foto = clara.fotoDeHoje(s) && s.menu_photo_text?.trim();
+  res.json({ text: foto ? s.menu_photo_text.trim() + (domingo && s.sunday_prices?.trim() ? `\n\nPREÇOS DE DOMINGO:\n${s.sunday_prices.trim()}` : '') : clara.menuText() });
 });
 
 // Upload de foto (enviada pelo navegador em base64)

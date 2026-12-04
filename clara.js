@@ -157,7 +157,8 @@ Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Peça o nome
 ${cozinhaFechada(s) ? '' : fotoDeHoje(s) && s.menu_photo_text?.trim()
     ? 'HOJE É DIA DE MARMITA/BUFFET: venda só o que está no cardápio da foto abaixo. Os acompanhamentos já vêm na marmita. Em "c/1 carne" ou "c/2 carnes" o cliente escolhe a(s) carne(s) da lista CARNES PARA ESCOLHER: se ele não disse, pergunte junto com o que faltar e anote as carnes na observacao do item (ex: "carnes: bife e galeto").'
     : 'HOJE É DIA SÓ DE ASSADOS (espetos, combos e acompanhamentos da lista abaixo). NÃO tem marmita nem buffet hoje: se o cliente pedir, avise de forma simpática e ofereça os assados.'}
-${cozinhaFechada(s) ? '' : `CARDÁPIO DE HOJE (já atualizado; não precisa usar consultar_cardapio):\n${menuText()}`}
+${!cozinhaFechada(s) && fotoDeHoje(s) && s.menu_photo_text?.trim() && hoje().dow === 0 && s.sunday_prices?.trim()
+    ? `HOJE É DOMINGO: valem os PREÇOS DE DOMINGO abaixo (eles substituem os preços da foto para estes itens; use-os no resumo e no pedido):\n${s.sunday_prices.trim()}\n` : ''}${cozinhaFechada(s) ? '' : `CARDÁPIO DE HOJE (já atualizado; não precisa usar consultar_cardapio):\n${menuText()}`}
 
 Pedidos JÁ REGISTRADOS no sistema (fonte da verdade; se um pedido não está aqui, ele NÃO foi registrado):
 ${pedidosRegistrados(contact)}`;
