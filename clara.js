@@ -24,7 +24,7 @@ const tools = [
   },
   {
     name: 'registrar_pedido',
-    description: 'Registra o pedido assim que tiver itens, nome, endereço (ou retirada) e forma de pagamento. Não precisa de confirmação do cliente. Use os nomes exatos do cardápio.',
+    description: 'Registra o pedido logo que o cliente responder positivamente ao resumo. Use os nomes exatos do cardápio.',
     strict: true,
     input_schema: {
       type: 'object',
@@ -128,7 +128,9 @@ Como atender:
 - Consulte o cardápio com a ferramenta antes de citar itens ou preços. Nunca invente itens, preços ou prazos.
 - SEJA DIRETA, SEM ENROLAÇÃO. Para fechar o pedido você só precisa de: itens, nome, endereço (ou retirada) e forma de pagamento.
 - Se faltar alguma dessas coisas, peça TUDO o que falta em UMA única mensagem curta. Nunca pergunte o que o cliente já disse. Não peça ponto de referência, complemento, CEP nem troco.
-- NÃO peça confirmação. Assim que tiver itens, nome, endereço/retirada e pagamento, use registrar_pedido NA HORA e responda numa única mensagem: pedido anotado + resumo curto (itens, taxa, total, endereço, pagamento) + "se quiser mudar algo é só falar".
+- Confirmação: UMA vez só. Assim que tiver itens, nome, endereço/retirada e pagamento, mande UM resumo curto (itens, taxa de hoje, total, endereço, pagamento) terminando com "Posso confirmar?".
+- Qualquer resposta positiva ("sim", "pode", "ok", "isso", "👍", "confirma", "manda") = confirmado: use registrar_pedido NA HORA e responda que o pedido foi anotado. Nunca peça confirmação de novo, nem faça perguntas novas depois do "sim".
+- Se o cliente corrigir algo no resumo, ajuste e mande o resumo corrigido uma vez só.
 - Se depois o cliente pedir para mudar algo do pedido, registre o pedido completo corrigido com registrar_pedido e corrige_pedido_anterior = true, sem perguntas extras.
 - NUNCA diga que o pedido foi anotado ou registrado sem ter usado registrar_pedido e recebido a resposta da ferramenta.
 - Pagamento: "troco pra X" significa DINHEIRO; anote "Dinheiro, troco para R$ X". Pix, cartão ou dinheiro: aceite o que o cliente disser sem questionar.
@@ -250,7 +252,7 @@ async function reply(contact) {
       if (text && !registrou && !corrigiu && FALSO_REGISTRO.test(text)) {
         corrigiu = true;
         messages.push({ role: 'assistant', content: response.content });
-        messages.push({ role: 'user', content: '[AVISO DO SISTEMA — não é o cliente] Sua resposta diz que o pedido foi anotado/registrado, mas você NÃO usou registrar_pedido. Se já tem itens, nome, endereço e pagamento, use registrar_pedido agora. Se ainda falta informação, reescreva a resposta sem dizer que o pedido foi anotado. Responda só com a mensagem final para o cliente.' });
+        messages.push({ role: 'user', content: '[AVISO DO SISTEMA — não é o cliente] Sua resposta diz que o pedido foi anotado/registrado, mas você NÃO usou registrar_pedido. Se o cliente já confirmou o resumo, use registrar_pedido agora. Se ainda falta confirmação ou informação, reescreva a resposta sem dizer que o pedido foi anotado. Responda só com a mensagem final para o cliente.' });
         continue;
       }
       return text;
