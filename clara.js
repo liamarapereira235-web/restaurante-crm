@@ -50,8 +50,9 @@ const tools = [
           },
         },
         endereco: { type: 'string', description: 'Endereço, ou "retirada"' },
+        data_entrega: { type: 'string', description: 'Data da entrega no formato AAAA-MM-DD se for ENCOMENDA para outro dia; "" se for para hoje' },
       },
-      required: ['itens', 'endereco'],
+      required: ['itens', 'endereco', 'data_entrega'],
       additionalProperties: false,
     },
   },
@@ -80,9 +81,11 @@ const tools = [
         endereco: { type: 'string', description: 'Endereço completo, ou "retirada" se o cliente for buscar' },
         forma_pagamento: { type: 'string' },
         observacoes: { type: 'string' },
+        data_entrega: { type: 'string', description: 'Data da entrega no formato AAAA-MM-DD se for ENCOMENDA para outro dia; "" se for para hoje' },
+        horario_entrega: { type: 'string', description: 'Horário combinado para a encomenda (ex: "12h"); "" se não combinado' },
         corrige_pedido_anterior: { type: 'boolean', description: 'true se este pedido é a correção de um pedido já registrado desta conversa (o novo substitui o anterior)' },
       },
-      required: ['nome_cliente', 'itens', 'endereco', 'forma_pagamento', 'observacoes', 'corrige_pedido_anterior'],
+      required: ['nome_cliente', 'itens', 'endereco', 'forma_pagamento', 'observacoes', 'data_entrega', 'horario_entrega', 'corrige_pedido_anterior'],
       additionalProperties: false,
     },
   },
@@ -135,9 +138,10 @@ const antesDasEntregas = (s) => Number(new Date().toLocaleString('en-US', { time
 // A foto só vale no dia em que foi colocada (o cardápio muda todo dia)
 const fotoDeHoje = (s) => !!s.menu_photo && s.menu_photo_date === new Date().toLocaleDateString('pt-BR', { timeZone: TZ }) && fs.existsSync(path.join(UPLOAD_DIR, s.menu_photo));
 
+const hojeISO = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ });
 const brl = (v) => `R$ ${Number(v).toFixed(2).replace('.', ',')}`;
-function taxaHoje(s) {
-  const v = s[`fee_${hoje().dow}`] ?? s.delivery_fee;
+function taxaHoje(s, dow = hoje().dow) {
+  const v = s[`fee_${dow}`] ?? s.delivery_fee;
   return Number(String(v).replace(',', '.')) || 0;
 }
 
@@ -152,13 +156,13 @@ function contexto(s, contact) {
   const taxa = taxaHoje(s);
   return `Agora: ${hoje().texto} (horário de Brasília). Você já sabe a data: nunca pergunte o dia ao cliente.
 Taxa de entrega HOJE: ${taxa ? brl(taxa) : 'GRÁTIS'}.
-${cozinhaFechada(s) ? `A COZINHA JÁ FECHOU HOJE (os pedidos de comida vão até as ${horaFecha(s)}h). NÃO mande cardápio, foto do cardápio nem anote pedido de comida. Responda que estamos atendendo sim, mas a cozinha já encerrou por hoje, e pergunte se o cliente quer alguma coisa do AÇOUGUE (carnes). Se ele quiser, anote de forma curta o que ele quer (carne, quantidade em kg, se é para retirar ou entregar) e use transferir_para_atendente com o pedido do açougue no motivo, avisando que um atendente já confirma valores e disponibilidade. Não invente preços de carne do açougue.` : antesDasEntregas(s) ? `AGORA AINDA NÃO SAEM ENTREGAS: as entregas começam às ${s.delivery_start}h. Pedidos feitos agora são ENCOMENDA (anote normalmente com registrar_pedido) e avise o cliente, de forma curta, que o pedido sai a partir das ${s.delivery_start}h.` : `Entregas saindo normalmente agora.`}
+${cozinhaFechada(s) ? `A COZINHA JÁ FECHOU HOJE (os pedidos de comida vão até as ${horaFecha(s)}h). NÃO mande cardápio nem foto do cardápio e não anote comida para HOJE (encomenda para outro dia pode). Responda que estamos atendendo sim, mas a cozinha já encerrou por hoje, e pergunte se o cliente quer alguma coisa do AÇOUGUE (carnes). Se ele quiser, anote de forma curta o que ele quer (carne, quantidade em kg, se é para retirar ou entregar) e use transferir_para_atendente com o pedido do açougue no motivo, avisando que um atendente já confirma valores e disponibilidade. Não invente preços de carne do açougue.` : antesDasEntregas(s) ? `AGORA AINDA NÃO SAEM ENTREGAS: as entregas começam às ${s.delivery_start}h. Pedidos feitos agora são ENCOMENDA (anote normalmente com registrar_pedido) e avise o cliente, de forma curta, que o pedido sai a partir das ${s.delivery_start}h.` : `Entregas saindo normalmente agora.`}
 Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Peça o nome junto com o que faltar (uma vez só) e use em nome_cliente. Se o cliente já disse o nome nesta conversa, não pergunte de novo.
 ${cozinhaFechada(s) ? '' : fotoDeHoje(s) && s.menu_photo_text?.trim()
     ? 'HOJE É DIA DE MARMITA/BUFFET: venda só o que está no cardápio da foto abaixo. Os acompanhamentos já vêm na marmita. Em "c/1 carne" ou "c/2 carnes" o cliente escolhe a(s) carne(s) da lista CARNES PARA ESCOLHER: se ele não disse, pergunte junto com o que faltar e anote as carnes na observacao do item (ex: "carnes: bife e galeto").'
     : 'HOJE É DIA SÓ DE ASSADOS (espetos, combos e acompanhamentos da lista abaixo). NÃO tem marmita nem buffet hoje: se o cliente pedir, avise de forma simpática e ofereça os assados.'}
 ${!cozinhaFechada(s) && fotoDeHoje(s) && s.menu_photo_text?.trim() && hoje().dow === 0 && s.sunday_prices?.trim()
-    ? `HOJE É DOMINGO: valem os PREÇOS DE DOMINGO abaixo (eles substituem os preços da foto para estes itens; use-os no resumo e no pedido):\n${s.sunday_prices.trim()}\n` : ''}${cozinhaFechada(s) ? '' : `CARDÁPIO DE HOJE (já atualizado; não precisa usar consultar_cardapio):\n${menuText()}`}
+    ? `HOJE É DOMINGO: valem os PREÇOS DE DOMINGO abaixo (eles substituem os preços da foto para estes itens; use-os no resumo e no pedido):\n${s.sunday_prices.trim()}\n` : ''}${cozinhaFechada(s) ? `CARDÁPIO DE REFERÊNCIA (só para ENCOMENDAS de outro dia; hoje a cozinha já fechou):\n${menuText()}` : `CARDÁPIO DE HOJE (já atualizado; não precisa usar consultar_cardapio):\n${menuText()}`}
 
 Pedidos JÁ REGISTRADOS no sistema (fonte da verdade; se um pedido não está aqui, ele NÃO foi registrado):
 ${pedidosRegistrados(contact)}`;
@@ -172,9 +176,10 @@ function promptAcougue(s) {
 
 A COZINHA JÁ FECHOU HOJE (comida pronta só até as ${horaFecha(s)}h). Agora você atende só o AÇOUGUE.
 - Se o cliente perguntar se está atendendo, ou mandar "oi": diga que SIM, estamos atendendo, que a cozinha já encerrou por hoje, e pergunte se ele quer alguma carne do açougue. Exemplo: "Oi! Estamos sim 😊 A cozinha já encerrou por hoje, mas o açougue está aberto! Quer alguma carne?"
-- NUNCA mande cardápio de comida, preços de comida nem anote pedido de comida pronta. Se pedirem comida, diga que a cozinha já fechou e que amanhã a partir das ${s.delivery_start || 11}h tem de novo, e ofereça o açougue.
+- NUNCA mande cardápio de comida nem anote comida para HOJE. Se pedirem comida para hoje, diga que a cozinha já fechou, que amanhã a partir das ${s.delivery_start || 11}h tem de novo e que pode deixar encomendado; e ofereça o açougue.
 - Se o cliente quiser carne: anote numa mensagem curta o que ele quer (tipo de carne, quantidade em kg, se é para retirar ou entregar e o endereço se for entrega). Quando tiver isso, use transferir_para_atendente com o pedido do açougue no motivo e avise que um atendente já confirma valores e disponibilidade.
-- Não invente preços nem disponibilidade de carnes.${s.instagram ? `\n- Ao encerrar o atendimento (pedido passado para o atendente ou cliente se despedindo), convide de forma curta para seguir nosso Instagram ${s.instagram}.` : ''}
+- Não invente preços nem disponibilidade de carnes.
+- Se o cliente quiser ENCOMENDAR comida para outro dia (ex: amanhã), aceite sem problema: siga o fluxo normal (itens, nome, endereço ou retirada, pagamento), use calcular_total com data_entrega (AAAA-MM-DD), mande UM resumo com "Posso confirmar?" e, no sim, use registrar_pedido com data_entrega e horario_entrega. Use os preços do cardápio de referência abaixo.${s.instagram ? `\n- Ao encerrar o atendimento (pedido passado para o atendente ou cliente se despedindo), convide de forma curta para seguir nosso Instagram ${s.instagram}.` : ''}
 - Se não souber responder, use transferir_para_atendente.
 ${s.extra_instructions ? `\nInstruções do dono do restaurante:\n${s.extra_instructions}\n` : ''}`;
 }
@@ -208,6 +213,7 @@ Como atender:
 - Se o cliente perguntar quanto tempo demora, diga que assim que sair para entrega ele recebe um aviso aqui (não invente prazo).
 - Pagamento: "troco pra X" significa DINHEIRO; anote "Dinheiro, troco para R$ X". Pix, cartão ou dinheiro: aceite o que o cliente disser sem questionar.
 - Espetos podem ser pedidos inteiros ou MEIO ESPETO (metade do preço). Para outros itens, se o cliente pedir um tamanho que não existe, diga de forma curta como é vendido e ofereça a opção mais próxima.
+- ENCOMENDAS para outro dia (amanhã, sábado, etc.) são aceitas sem problema nenhum: anote normalmente, com data_entrega (AAAA-MM-DD, calcule pela data de hoje) e horario_entrega se o cliente disser. Não questione nem dificulte. Se for dia de marmita e o cardápio daquele dia ainda não saiu, anote o que o cliente pedir com os preços de hoje.
 - Se o cliente fizer um pedido novo depois de um já registrado, trate como pedido novo (não mexa no anterior).
 - Se o cliente pedir algo que não está disponível hoje, avise e sugira opções do cardápio.
 - Se não souber responder, se houver reclamação ou se o cliente pedir uma pessoa, use transferir_para_atendente e avise que um atendente vai continuar.
@@ -277,7 +283,8 @@ function calcular(input, s) {
     return `${it.quantidade}x ${it.nome}${it.observacao ? ` (${it.observacao})` : ''} — R$ ${sub.toFixed(2)}`;
   });
   const isPickup = /retir/i.test(input.endereco);
-  const fee = isPickup ? 0 : taxaHoje(s);
+  const dia = /^\d{4}-\d{2}-\d{2}$/.test(input.data_entrega || '') ? new Date(input.data_entrega + 'T12:00:00Z').getUTCDay() : undefined;
+  const fee = isPickup ? 0 : taxaHoje(s, dia);
   return { lines, total: total + fee, fee, isPickup };
 }
 
@@ -309,7 +316,13 @@ async function runTool(name, input, contact) {
         const prev = db.prepare("SELECT id FROM orders WHERE contact_id = ? AND created_at >= datetime('now', '-12 hours') ORDER BY id DESC LIMIT 1").get(contact.id);
         if (prev) input.observacoes = `PEDIDO CORRIGIDO - SUBSTITUI O #${prev.id}${input.observacoes ? '. ' + input.observacoes : ''}`;
       }
-      if (antesDasEntregas(s)) input.observacoes = `ENCOMENDA - ENTREGAR A PARTIR DAS ${s.delivery_start}H${input.observacoes ? '. ' + input.observacoes : ''}`;
+      const futura = /^\d{4}-\d{2}-\d{2}$/.test(input.data_entrega || '') && input.data_entrega !== hojeISO();
+      if (futura) {
+        const [y, m, d] = input.data_entrega.split('-');
+        const dn = DIAS[new Date(input.data_entrega + 'T12:00:00Z').getUTCDay()].toUpperCase();
+        input.observacoes = `ENCOMENDA PARA ${dn} ${d}/${m}${input.horario_entrega ? ' ÀS ' + input.horario_entrega.toUpperCase() : ''}${input.observacoes ? '. ' + input.observacoes : ''}`;
+      } else if (input.horario_entrega) input.observacoes = `ENTREGAR ÀS ${input.horario_entrega.toUpperCase()}${input.observacoes ? '. ' + input.observacoes : ''}`;
+      else if (antesDasEntregas(s)) input.observacoes = `ENCOMENDA - ENTREGAR A PARTIR DAS ${s.delivery_start}H${input.observacoes ? '. ' + input.observacoes : ''}`;
       db.prepare('INSERT INTO orders (contact_id, items, total, address, payment, notes, delivery_fee) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(contact.id, lines.join('\n'), total, input.endereco, input.forma_pagamento, input.observacoes, fee);
       db.prepare(`UPDATE contacts SET stage = 'dados_coletados', name = CASE WHEN ? <> '' THEN ? ELSE name END WHERE id = ?`)
@@ -366,7 +379,7 @@ async function reply(contact) {
       output_config: { effort: 'low' }, // rápido: responde em poucos segundos
       cache_control: { type: 'ephemeral' },
       system,
-      tools: fechada ? tools.filter((t) => t.name === 'transferir_para_atendente') : tools,
+      tools: fechada ? tools.filter((t) => ['transferir_para_atendente', 'calcular_total', 'registrar_pedido'].includes(t.name)) : tools,
       messages,
     });
 
