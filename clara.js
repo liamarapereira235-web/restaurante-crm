@@ -222,7 +222,7 @@ Como atender:
 - NUNCA diga que o pedido foi anotado ou registrado sem ter usado registrar_pedido e recebido a resposta da ferramenta.
 - Se o cliente perguntar quanto tempo demora, diga que assim que sair para entrega ele recebe um aviso aqui (não invente prazo).
 - Pagamento: "troco pra X" significa DINHEIRO; anote "Dinheiro, troco para R$ X". Pix, cartão ou dinheiro: aceite o que o cliente disser sem questionar.
-- Espetos podem ser pedidos inteiros ou MEIO ESPETO, só os que têm preço de meio espeto no cardápio. Para outros itens, se o cliente pedir um tamanho que não existe, diga de forma curta como é vendido e ofereça a opção mais próxima.
+- Espetos podem ser pedidos inteiros ou MEIO ESPETO (sempre metade do preço do inteiro). Para outros itens, se o cliente pedir um tamanho que não existe, diga de forma curta como é vendido e ofereça a opção mais próxima.
 - ENCOMENDAS para outro dia (amanhã, sábado, etc.) são aceitas sem problema nenhum: anote normalmente, com data_entrega (AAAA-MM-DD, calcule pela data de hoje) e horario_entrega se o cliente disser. Não questione nem dificulte. Se for dia de marmita e o cardápio daquele dia ainda não saiu, anote o que o cliente pedir com os preços de hoje.
 - Se o cliente fizer um pedido novo depois de um já registrado, trate como pedido novo (não mexa no anterior).
 - Se o cliente pedir algo que não está disponível hoje, avise e sugira opções do cardápio.
@@ -269,10 +269,10 @@ function menuText() {
   let cat = null, out = '';
   for (const i of items) {
     if (i.category !== cat) { cat = i.category; out += `\n${cat}:\n`; }
-    const meio = i.half_price ? ` | meio espeto: R$ ${i.half_price.toFixed(2).replace('.', ',')}` : '';
+    const meio = i.category === 'Espetos' ? ` | meio espeto: R$ ${(i.price / 2).toFixed(2).replace('.', ',')}` : '';
     out += `- ${i.name}: R$ ${i.price.toFixed(2).replace('.', ',')}${meio}${i.description && !/^espeto( inteiro)?$/i.test(i.description) ? ` (${i.description})` : ''}\n`;
   }
-  if (items.some((i) => i.half_price)) out += '\nMEIO ESPETO só existe para os itens que mostram "meio espeto" acima, com aquele preço. No pedido, registre como "Meio espeto de <nome do espeto>".';
+  if (items.some((i) => i.category === 'Espetos')) out += '\nOs ESPETOS também são vendidos como MEIO ESPETO, sempre pela metade do preço do inteiro. No pedido, registre como "Meio espeto de <nome do espeto>".';
   return out.trim();
 }
 
@@ -283,12 +283,12 @@ function calcular(input, s) {
   const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(espeto|espetos)( de)? /, '').trim();
   let total = 0;
   const lines = input.itens.map((it) => {
-    // "Meio espeto de X" = preço de ½ espeto cadastrado para X
+    // "Meio espeto de X" = metade do preço do espeto inteiro X
     const inteiro = fotoAtiva ? null : menu.find((x) => norm(x.name) === norm(it.nome));
     const meio = inteiro ? null : /^(1\/2|½|meio)( espeto)?( de)? /i.exec(it.nome.trim());
     const base = meio ? it.nome.trim().slice(meio[0].length) : it.nome;
     const m = inteiro || (fotoAtiva ? null : menu.find((x) => norm(x.name) === norm(base)));
-    const unit = m ? (meio && m.half_price ? m.half_price : m.price) : Number(it.preco_unitario) || 0;
+    const unit = m ? (meio && m.category === 'Espetos' ? m.price / 2 : m.price) : Number(it.preco_unitario) || 0;
     const sub = unit * it.quantidade;
     total += sub;
     return `${it.quantidade}x ${it.nome}${it.observacao ? ` (${it.observacao})` : ''} — R$ ${sub.toFixed(2)}`;
