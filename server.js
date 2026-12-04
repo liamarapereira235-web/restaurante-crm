@@ -321,6 +321,13 @@ api.post('/menu-photo', (req, res) => {
     .then((t) => { set.run('menu_photo_text', t); res.json({ ok: true, text: t }); })
     .catch((e) => { console.error('Erro ao ler foto do cardápio:', e.message); res.json({ ok: true, text: '', readError: e.message }); });
 });
+api.post('/menu-photo/status', async (req, res) => {
+  const s = getSettings();
+  if (!s.menu_photo) return res.json({ error: 'Coloque a foto do cardápio primeiro' });
+  const contacts = db.prepare("SELECT phone, jid FROM contacts WHERE opt_out = 0").all();
+  try { await wa.postStatus(path.join(UPLOAD_DIR, s.menu_photo), String(req.body.caption || ''), contacts); res.json({ ok: true, total: contacts.length }); }
+  catch (e) { res.json({ error: e.message }); }
+});
 api.put('/menu-photo-text', (req, res) => { db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('menu_photo_text', ?)").run(String(req.body.text || '')); res.json({ ok: true }); });
 api.delete('/menu-photo', (_req, res) => { db.prepare("UPDATE settings SET value = '' WHERE key IN ('menu_photo', 'menu_photo_date', 'menu_photo_text')").run(); res.json({ ok: true }); });
 api.get('/menu-photo', (_req, res) => { const s = getSettings(); res.json({ url: s.menu_photo ? '/uploads/' + s.menu_photo : null, date: s.menu_photo_date || '', today: clara.fotoDeHoje(s), text: s.menu_photo_text || '' }); });

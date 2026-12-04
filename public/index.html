@@ -135,6 +135,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
         <label>O que a Clara leu da foto (confira os preços e corrija se precisar)</label>
         <textarea id="mpText" rows="8" placeholder="Coloque a foto acima e a Clara preenche aqui sozinha"></textarea>
         <button class="sec" style="margin-top:8px" onclick="saveMenuText()">Salvar correção</button>
+        <button class="sec" style="margin-top:8px" onclick="postStatus()">📢 Postar nos status do WhatsApp</button>
         <button class="ghost" onclick="delMenuPhoto()">Remover foto</button></div>
     </div></div>
   <div class="card"><h3>🍢 Cardápio dos assados</h3><p class="muted" style="margin-top:-6px">Dia sem foto = dia só de assados: a Clara vende só o que estiver ligado aqui. Com foto = dia de marmita.</p>
@@ -358,6 +359,13 @@ async function sendMenuPhoto() {
   $('#mpFile').value = ''; loadMenuPhoto();
 }
 async function saveMenuText() { await api('/menu-photo-text', { method: 'PUT', body: { text: $('#mpText').value } }); toast('✔ Cardápio de hoje salvo'); }
+async function postStatus() {
+  const caption = prompt('Legenda do status (pode deixar em branco):', 'Cardápio de hoje 😋 Peça pelo WhatsApp!');
+  if (caption === null) return;
+  toast('📢 Postando nos status...');
+  const r = await api('/menu-photo/status', { method: 'POST', body: { caption } });
+  r.error ? toast(r.error, 1) : toast(`📢 Postado nos status (${r.total} contatos podem ver)`);
+}
 async function delMenuPhoto() { await api('/menu-photo', { method: 'DELETE' }); loadMenuPhoto(); }
 async function loadMenu() {
   loadMenuPhoto();

@@ -150,6 +150,13 @@ async function sendImage(jid, localPath, caption = '') {
   return r.key.id;
 }
 
+// Posta uma foto no status do WhatsApp, visível para os contatos da lista
+async function postStatus(localPath, caption, jids) {
+  ensure();
+  const me = sock.user?.id ? [B.jidNormalizedUser(sock.user.id)] : [];
+  await sock.sendMessage('status@broadcast', { image: fs.readFileSync(localPath), caption }, { statusJidList: [...new Set([...me, ...jids])], broadcast: true });
+}
+
 // Desconecta e apaga a sessão salva: o sistema gera um QR code novo em seguida
 async function logout() {
   if (state.status === 'conectado' && sock) return sock.logout().catch(() => {});
@@ -173,4 +180,4 @@ async function pairCode(phone) {
 // Mostra "digitando..." para o cliente enquanto a Clara pensa
 function typing(jid) { if (sock && state.status === 'conectado') sock.sendPresenceUpdate('composing', jid).catch(() => {}); }
 
-module.exports = { typing, start, sendText, sendImage, logout, pairCode, state };
+module.exports = { postStatus, typing, start, sendText, sendImage, logout, pairCode, state };
