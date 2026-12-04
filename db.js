@@ -71,6 +71,7 @@ try { db.exec('ALTER TABLE orders ADD COLUMN printed INTEGER DEFAULT 0'); db.exe
 try { db.exec('ALTER TABLE orders ADD COLUMN delivery_fee REAL DEFAULT 0'); } catch {}
 try { db.exec('ALTER TABLE broadcasts ADD COLUMN image TEXT'); } catch {}
 try { db.exec('ALTER TABLE contacts ADD COLUMN jid TEXT'); } catch {}
+try { db.exec('ALTER TABLE menu_items ADD COLUMN half_price REAL'); } catch {} // preço do meio espeto
 try { db.exec('ALTER TABLE orders ADD COLUMN vias_ok INTEGER DEFAULT 0'); } catch {} // 1 = via restaurante, 2 = via motoboy
 
 const DEFAULT_SETTINGS = {
@@ -86,8 +87,8 @@ const DEFAULT_SETTINGS = {
   instagram: '',
   status_caption: 'Cardápio de hoje 😋 Peça pelo WhatsApp!',
   status_text: 'Já estamos aceitando encomendas! 📲 Faça a sua pelo WhatsApp.',
-  weekday_prices: '- Marmita c/1 carne: R$ 22,90\n- Marmita c/2 carnes: R$ 27,90\n- Buffet c/1 carne: R$ 24,90\n- Buffet c/2 carnes: R$ 29,90',
-  sunday_prices: '- Marmita c/1 carne: R$ 25,90\n- Marmita c/2 carnes: R$ 30,90\n- Buffet livre: R$ 36,90\n- Almoço c/1 carne: R$ 27,90\n- Almoço c/2 carnes: R$ 32,90',
+  weekday_prices: '- Marmita c/1 carne: R$ 22,90\n- Marmita c/2 carnes: R$ 27,90\n- Almoço (buffet livre) c/1 carne: R$ 24,90\n- Almoço (buffet livre) c/2 carnes: R$ 29,90\n- Buffet livre com carne à vontade (segunda a sexta): R$ 38,90\n- Sábado: buffet livre com churrasco: R$ 36,90 por pessoa\n- Buffet por kg: R$ 82,90',
+  sunday_prices: '- Marmita c/1 carne: R$ 25,90\n- Marmita c/2 carnes: R$ 30,90\n- Almoço c/1 carne: R$ 27,90\n- Almoço c/2 carnes: R$ 32,90\n- Buffet livre com churrasco: R$ 36,90 por pessoa',
   delivery_area: '',
   extra_instructions: '',
   ai_global: '1',
@@ -135,6 +136,27 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_status_v5'").get()) {
   const dst = path.join(UPLOAD_DIR, 'status-precos-fim-de-semana.jpg');
   if (fs.existsSync(src) && fs.existsSync(dst)) fs.copyFileSync(src, dst);
   db.prepare("INSERT INTO settings (key, value) VALUES ('seed_status_v5', '1')").run();
+}
+
+// Preços conforme as placas do restaurante
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_prices_v2'").get()) {
+  const up = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
+  up.run('weekday_prices', '- Marmita c/1 carne: R$ 22,90\n- Marmita c/2 carnes: R$ 27,90\n- Almoço (buffet livre) c/1 carne: R$ 24,90\n- Almoço (buffet livre) c/2 carnes: R$ 29,90\n- Buffet livre com carne à vontade (segunda a sexta): R$ 38,90\n- Sábado: buffet livre com churrasco: R$ 36,90 por pessoa\n- Buffet por kg: R$ 82,90');
+  up.run('sunday_prices', '- Marmita c/1 carne: R$ 25,90\n- Marmita c/2 carnes: R$ 30,90\n- Almoço c/1 carne: R$ 27,90\n- Almoço c/2 carnes: R$ 32,90\n- Buffet livre com churrasco: R$ 36,90 por pessoa');
+  up.run('seed_prices_v2', '1');
+}
+
+// Preços dos assados conforme a placa da churrasqueira
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_assados_v2'").get()) {
+  const up = db.prepare('UPDATE menu_items SET price = ?, half_price = ? WHERE lower(name) = lower(?)');
+  for (const [n, p, h] of [
+    ['Vazio', 72.9, 37.9], ['Maminha', 75.9, 39.9], ['Alcatra', 75.9, 39.9], ['Entrecôt', 75.9, 39.9],
+    ['Picanha', 99.9, 52.9], ['Cordeiro', 54.9, 27.9], ['Costela bovina desossada', 59.9, 29.9],
+    ['Costela suína', 44.9, 22.9], ['Lombo suíno', 39.9, 22.9], ['Coração', 27.9, null],
+    ['½ frango assado com porção de polenta', 29.9, null], ['Queijo coalho', 5.9, null],
+  ]) up.run(p, h, n);
+  db.prepare("UPDATE menu_items SET description = 'espeto' WHERE name = 'Coração'").run();
+  db.prepare("INSERT INTO settings (key, value) VALUES ('seed_assados_v2', '1')").run();
 }
 
 function getSettings() {

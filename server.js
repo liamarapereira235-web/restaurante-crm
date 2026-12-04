@@ -273,9 +273,9 @@ api.post('/menu', (req, res) => {
   res.json({ ok: true });
 });
 api.put('/menu/:id', (req, res) => {
-  const { name, description, category, price, available } = req.body;
-  db.prepare('UPDATE menu_items SET name = ?, description = ?, category = ?, price = ?, available = ? WHERE id = ?')
-    .run(name, description || '', category || 'Espetos', Number(price) || 0, available ? 1 : 0, req.params.id);
+  const { name, description, category, price, available, half_price } = req.body;
+  db.prepare('UPDATE menu_items SET name = ?, description = ?, category = ?, price = ?, available = ?, half_price = ? WHERE id = ?')
+    .run(name, description || '', category || 'Espetos', Number(price) || 0, available ? 1 : 0, Number(half_price) || null, req.params.id);
   res.json({ ok: true });
 });
 api.delete('/menu/:id', (req, res) => { db.prepare('DELETE FROM menu_items WHERE id = ?').run(req.params.id); res.json({ ok: true }); });

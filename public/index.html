@@ -148,7 +148,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
   </div>
   <div class="card"><h3>🍢 Cardápio dos assados</h3><p class="muted" style="margin-top:-6px">Dia sem foto = dia só de assados: a Clara vende só o que estiver ligado aqui. Com foto = dia de marmita.</p>
     <div class="row" style="flex-wrap:wrap;margin-bottom:10px"><button onclick="setAll(1)">Ligar tudo</button><button class="sec" onclick="setAll(0)">Desligar tudo</button></div>
-    <div style="overflow:auto"><table><thead><tr><th>Hoje</th><th>Item</th><th>Descrição</th><th>Categoria</th><th>Preço (R$)</th><th></th></tr></thead><tbody id="menuBody"></tbody></table></div>
+    <div style="overflow:auto"><table><thead><tr><th>Hoje</th><th>Item</th><th>Descrição</th><th>Categoria</th><th>Preço (R$)</th><th>½ espeto</th><th></th></tr></thead><tbody id="menuBody"></tbody></table></div>
     <h3 style="margin-top:20px">Adicionar item</h3>
     <div class="row" style="flex-wrap:wrap"><input id="nName" placeholder="Nome (ex: Espeto de picanha)" style="flex:2;min-width:180px"><input id="nDesc" placeholder="Descrição" style="flex:2;min-width:140px"><input id="nCat" placeholder="Categoria" value="Espetos" style="flex:1;min-width:110px"><input id="nPrice" type="number" step="0.01" placeholder="Preço" style="flex:1;min-width:90px"><button onclick="addItem()">Adicionar</button></div>
   </div>
@@ -416,12 +416,12 @@ async function loadMenu() {
   $('#menuBody').innerHTML = items.map((i) => `<tr data-id="${i.id}">
     <td><label class="sw"><input type="checkbox" ${i.available ? 'checked' : ''} onchange="saveItem(${i.id})"><span></span></label></td>
     <td><input value="${esc(i.name)}" onchange="saveItem(${i.id})" style="min-width:160px"></td><td><input value="${esc(i.description)}" onchange="saveItem(${i.id})" style="min-width:140px"></td>
-    <td><input value="${esc(i.category)}" onchange="saveItem(${i.id})" style="min-width:100px"></td><td><input type="number" step="0.01" value="${i.price}" onchange="saveItem(${i.id})" style="width:90px"></td>
+    <td><input value="${esc(i.category)}" onchange="saveItem(${i.id})" style="min-width:100px"></td><td><input type="number" step="0.01" value="${i.price}" onchange="saveItem(${i.id})" style="width:90px"></td><td><input type="number" step="0.01" value="${i.half_price ?? ''}" placeholder="—" onchange="saveItem(${i.id})" style="width:80px"></td>
     <td><button class="ghost" title="Excluir" onclick="delItem(${i.id})">✕</button></td></tr>`).join('');
 }
 async function saveItem(id) {
   const ins = document.querySelectorAll(`tr[data-id="${id}"] input`);
-  await api('/menu/' + id, { method: 'PUT', body: { available: ins[0].checked, name: ins[1].value, description: ins[2].value, category: ins[3].value, price: ins[4].value } });
+  await api('/menu/' + id, { method: 'PUT', body: { available: ins[0].checked, name: ins[1].value, description: ins[2].value, category: ins[3].value, price: ins[4].value, half_price: ins[5].value } });
   toast('✔ Salvo');
 }
 async function delItem(id) { if (confirm('Excluir item?')) { await api('/menu/' + id, { method: 'DELETE' }); loadMenu(); toast('Item excluído'); } }
