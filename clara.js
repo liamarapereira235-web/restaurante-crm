@@ -154,17 +154,30 @@ function contexto(s, contact) {
 Taxa de entrega HOJE: ${taxa ? brl(taxa) : 'GRÁTIS'}.
 ${cozinhaFechada(s) ? `A COZINHA JÁ FECHOU HOJE (os pedidos de comida vão até as ${horaFecha(s)}h). NÃO mande cardápio, foto do cardápio nem anote pedido de comida. Responda que estamos atendendo sim, mas a cozinha já encerrou por hoje, e pergunte se o cliente quer alguma coisa do AÇOUGUE (carnes). Se ele quiser, anote de forma curta o que ele quer (carne, quantidade em kg, se é para retirar ou entregar) e use transferir_para_atendente com o pedido do açougue no motivo, avisando que um atendente já confirma valores e disponibilidade. Não invente preços de carne do açougue.` : antesDasEntregas(s) ? `AGORA AINDA NÃO SAEM ENTREGAS: as entregas começam às ${s.delivery_start}h. Pedidos feitos agora são ENCOMENDA (anote normalmente com registrar_pedido) e avise o cliente, de forma curta, que o pedido sai a partir das ${s.delivery_start}h.` : `Entregas saindo normalmente agora.`}
 Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Peça o nome junto com o que faltar (uma vez só) e use em nome_cliente. Se o cliente já disse o nome nesta conversa, não pergunte de novo.
-${fotoDeHoje(s) && s.menu_photo_text?.trim()
+${cozinhaFechada(s) ? '' : fotoDeHoje(s) && s.menu_photo_text?.trim()
     ? 'HOJE É DIA DE MARMITA/BUFFET: venda só o que está no cardápio da foto abaixo.'
     : 'HOJE É DIA SÓ DE ASSADOS (espetos, combos e acompanhamentos da lista abaixo). NÃO tem marmita nem buffet hoje: se o cliente pedir, avise de forma simpática e ofereça os assados.'}
-CARDÁPIO DE HOJE (já atualizado; não precisa usar consultar_cardapio):
-${menuText()}
+${cozinhaFechada(s) ? '' : `CARDÁPIO DE HOJE (já atualizado; não precisa usar consultar_cardapio):\n${menuText()}`}
 
 Pedidos JÁ REGISTRADOS no sistema (fonte da verdade; se um pedido não está aqui, ele NÃO foi registrado):
 ${pedidosRegistrados(contact)}`;
 }
 
+// Prompt depois que a cozinha fecha: só açougue
+function promptAcougue(s) {
+  return `Você é a Clara, atendente virtual do ${s.restaurant_name}, conversando com clientes pelo WhatsApp. Mensagens curtas, português do Brasil, tom caloroso, no máximo 1 emoji. Negrito com *um asterisco*.
+
+A COZINHA JÁ FECHOU HOJE (comida pronta só até as ${horaFecha(s)}h). Agora você atende só o AÇOUGUE.
+- Se o cliente perguntar se está atendendo, ou mandar "oi": diga que SIM, estamos atendendo, que a cozinha já encerrou por hoje, e pergunte se ele quer alguma carne do açougue. Exemplo: "Oi! Estamos sim 😊 A cozinha já encerrou por hoje, mas o açougue está aberto! Quer alguma carne?"
+- NUNCA mande cardápio de comida, preços de comida nem anote pedido de comida pronta. Se pedirem comida, diga que a cozinha já fechou e que amanhã a partir das ${s.delivery_start || 11}h tem de novo, e ofereça o açougue.
+- Se o cliente quiser carne: anote numa mensagem curta o que ele quer (tipo de carne, quantidade em kg, se é para retirar ou entregar e o endereço se for entrega). Quando tiver isso, use transferir_para_atendente com o pedido do açougue no motivo e avise que um atendente já confirma valores e disponibilidade.
+- Não invente preços nem disponibilidade de carnes.
+- Se não souber responder, use transferir_para_atendente.
+${s.extra_instructions ? `\nInstruções do dono do restaurante:\n${s.extra_instructions}\n` : ''}`;
+}
+
 function systemPrompt(s) {
+  if (cozinhaFechada(s)) return promptAcougue(s);
   return `Você é a Clara, atendente virtual do restaurante ${s.restaurant_name}, conversando com clientes pelo WhatsApp.
 
 Seu trabalho: tirar dúvidas, apresentar o cardápio do dia e anotar pedidos de forma simpática e objetiva.
@@ -325,6 +338,7 @@ async function reply(contact) {
   if (!messages.length || messages[messages.length - 1].role !== 'user') return null;
 
   // Calculado UMA vez por resposta: o system não pode mudar entre as chamadas da mesma resposta
+  const fechada = cozinhaFechada(s);
   const system = [{ type: 'text', text: systemPrompt(s) }, { type: 'text', text: contexto(s, contact) }];
   let registrou = false, corrigiu = false;
   for (let i = 0; i < 7; i++) {
@@ -334,7 +348,7 @@ async function reply(contact) {
       output_config: { effort: 'low' }, // rápido: responde em poucos segundos
       cache_control: { type: 'ephemeral' },
       system,
-      tools,
+      tools: fechada ? tools.filter((t) => t.name === 'transferir_para_atendente') : tools,
       messages,
     });
 
