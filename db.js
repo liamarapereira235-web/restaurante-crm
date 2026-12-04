@@ -84,6 +84,7 @@ const DEFAULT_SETTINGS = {
   payment_methods: 'Pix, dinheiro, cartão na entrega',
   pix_key: '',
   instagram: '',
+  weekday_prices: '- Marmita c/1 carne: R$ 22,90\n- Marmita c/2 carnes: R$ 27,90\n- Buffet c/1 carne: R$ 24,90\n- Buffet c/2 carnes: R$ 29,90',
   sunday_prices: '- Marmita c/1 carne: R$ 25,90\n- Marmita c/2 carnes: R$ 30,90\n- Buffet livre: R$ 36,90\n- Almoço c/1 carne: R$ 27,90\n- Almoço c/2 carnes: R$ 32,90',
   delivery_area: '',
   extra_instructions: '',

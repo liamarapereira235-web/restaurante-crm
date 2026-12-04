@@ -161,11 +161,21 @@ Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Peça o nome
 ${cozinhaFechada(s) ? '' : fotoDeHoje(s) && s.menu_photo_text?.trim()
     ? 'HOJE É DIA DE MARMITA/BUFFET: venda só o que está no cardápio da foto abaixo. Os acompanhamentos já vêm na marmita. Em "c/1 carne" ou "c/2 carnes" o cliente escolhe a(s) carne(s) da lista CARNES PARA ESCOLHER: se ele não disse, pergunte junto com o que faltar e anote as carnes na observacao do item (ex: "carnes: bife e galeto").'
     : 'HOJE É DIA SÓ DE ASSADOS (espetos, combos e acompanhamentos da lista abaixo). NÃO tem marmita nem buffet hoje: se o cliente pedir, avise de forma simpática e ofereça os assados.'}
-${!cozinhaFechada(s) && fotoDeHoje(s) && s.menu_photo_text?.trim() && hoje().dow === 0 && s.sunday_prices?.trim()
-    ? `HOJE É DOMINGO: valem os PREÇOS DE DOMINGO abaixo (eles substituem os preços da foto para estes itens; use-os no resumo e no pedido):\n${s.sunday_prices.trim()}\n` : ''}${cozinhaFechada(s) ? `CARDÁPIO DE REFERÊNCIA (só para ENCOMENDAS de outro dia; hoje a cozinha já fechou):\n${menuText()}` : `CARDÁPIO DE HOJE (já atualizado; não precisa usar consultar_cardapio):\n${menuText()}`}
+${precosMarmita(s)}${cozinhaFechada(s) ? `CARDÁPIO DE REFERÊNCIA (só para ENCOMENDAS de outro dia; hoje a cozinha já fechou):\n${menuText()}` : `CARDÁPIO DE HOJE (já atualizado; não precisa usar consultar_cardapio):\n${menuText()}`}
 
 Pedidos JÁ REGISTRADOS no sistema (fonte da verdade; se um pedido não está aqui, ele NÃO foi registrado):
 ${pedidosRegistrados(contact)}`;
+}
+
+// Preços de marmita/almoço/buffet: segunda a sábado um preço, domingo outro
+function precosMarmita(s) {
+  const sem = s.weekday_prices?.trim(), dom = s.sunday_prices?.trim();
+  if (!sem && !dom) return '';
+  return `PREÇOS DE MARMITA / ALMOÇO / BUFFET (o preço depende do DIA DA ENTREGA, inclusive em encomendas):
+- Segunda a sábado:\n${sem || '(use os preços da foto)'}
+- Domingo:\n${dom || '(use os preços da foto)'}
+Hoje é ${hoje().dow === 0 ? 'DOMINGO: use os preços de domingo (eles valem mais que os da foto).' : 'dia de semana/sábado: use os preços de segunda a sábado.'} Para encomenda de outro dia, use a tabela do dia da entrega.
+`;
 }
 
 // Prompt depois que a cozinha fecha: só açougue
