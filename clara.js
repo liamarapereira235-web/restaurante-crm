@@ -146,6 +146,9 @@ function contexto(s, contact) {
 Taxa de entrega HOJE: ${taxa ? brl(taxa) : 'GRÁTIS'}.
 ${antesDasEntregas(s) ? `AGORA AINDA NÃO SAEM ENTREGAS: as entregas começam às ${s.delivery_start}h. Pedidos feitos agora são ENCOMENDA (anote normalmente com registrar_pedido) e avise o cliente, de forma curta, que o pedido sai a partir das ${s.delivery_start}h.` : `Entregas saindo normalmente agora.`}
 Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Peça o nome junto com o que faltar (uma vez só) e use em nome_cliente. Se o cliente já disse o nome nesta conversa, não pergunte de novo.
+CARDÁPIO DE HOJE (já atualizado; não precisa usar consultar_cardapio):
+${menuText()}
+
 Pedidos JÁ REGISTRADOS no sistema (fonte da verdade; se um pedido não está aqui, ele NÃO foi registrado):
 ${pedidosRegistrados(contact)}`;
 }
@@ -165,8 +168,8 @@ Como atender:
 - Formatação do WhatsApp: para negrito use *um asterisco* (nunca **dois**), não use # nem títulos markdown. Listas com hífen ou emoji.
 - Preços com vírgula: R$ 72,90.
 - Mensagens que começam com 🎤 são áudios do cliente transcritos automaticamente; podem ter pequenos erros. Interprete pelo contexto e pelo cardápio; só pergunte se for impossível entender.
-- Quando o cliente pedir o cardápio ou perguntar o que tem hoje, use enviar_foto_cardapio e escreva também, curto, o que tem hoje com os preços (consultar_cardapio). Sempre diga ao cliente o que tem; nunca responda só "veja a foto".
-- Consulte o cardápio com a ferramenta antes de citar itens ou preços. Nunca invente itens, preços ou prazos.
+- Quando o cliente pedir o cardápio ou perguntar o que tem hoje, use enviar_foto_cardapio e escreva também, curto, o que tem hoje com os preços (do CARDÁPIO DE HOJE abaixo). Sempre diga ao cliente o que tem; nunca responda só "veja a foto".
+- Use só o CARDÁPIO DE HOJE informado abaixo. Nunca invente itens, preços ou prazos.
 - SEJA DIRETA, SEM ENROLAÇÃO. Para fechar o pedido você só precisa de: itens, nome, endereço (ou retirada) e forma de pagamento.
 - Se faltar alguma dessas coisas, peça TUDO o que falta em UMA única mensagem curta. Nunca pergunte o que o cliente já disse. Não peça ponto de referência, complemento nem CEP.
 - Confirmação: UMA vez só. Assim que tiver itens, nome, endereço/retirada e pagamento, use calcular_total e mande UM resumo curto (itens, taxa, total, endereço, pagamento) terminando com "Posso confirmar?". Se o pagamento for dinheiro e o cliente não falou de troco, pergunte na mesma mensagem: "Precisa de troco pra quanto?".
@@ -242,15 +245,15 @@ async function runTool(name, input, contact) {
     case 'consultar_cardapio':
       return menuText();
     case 'enviar_foto_cardapio': {
-      if (!fotoDeHoje(s)) return 'Não há foto do cardápio de hoje. Use consultar_cardapio e mande a lista em texto.';
+      if (!fotoDeHoje(s)) return 'Não há foto do cardápio de hoje. Mande a lista do CARDÁPIO DE HOJE em texto.';
       const ja = db.prepare("SELECT 1 FROM messages WHERE contact_id = ? AND text LIKE '📷 Foto do cardápio%' AND created_at >= datetime('now', '-12 hours')").get(contact.id);
       if (ja) return 'A foto do cardápio já foi enviada para este cliente hoje. Não envie de novo; só responda a dúvida.';
       try {
         const id = await wa.sendImage(contact, publicUrl('/uploads/' + s.menu_photo), path.join(UPLOAD_DIR, s.menu_photo), '');
         addMessage(contact.id, 'out', 'clara', '📷 Foto do cardápio do dia', id);
-        return 'Foto do cardápio enviada. Agora escreva também, de forma curta e organizada, o que tem hoje com os preços (use consultar_cardapio) e pergunte o que o cliente vai querer.';
+        return 'Foto do cardápio enviada. Agora escreva também, de forma curta e organizada, o que tem hoje com os preços e pergunte o que o cliente vai querer.';
       } catch (e) {
-        return `Não consegui enviar a foto (${e.message}). Use consultar_cardapio e mande a lista em texto.`;
+        return `Não consegui enviar a foto (${e.message}). Mande a lista do CARDÁPIO DE HOJE em texto.`;
       }
     }
     case 'calcular_total': {
@@ -316,7 +319,7 @@ async function reply(contact) {
     const response = await client.messages.create({
       model: MODEL,
       max_tokens: 16000,
-      output_config: { effort: 'medium' },
+      output_config: { effort: 'low' }, // rápido: responde em poucos segundos
       cache_control: { type: 'ephemeral' },
       system,
       tools,

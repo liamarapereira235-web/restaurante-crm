@@ -48,7 +48,7 @@ const timers = new Map();
 const busy = new Set();
 function scheduleClara(contactId) {
   clearTimeout(timers.get(contactId));
-  timers.set(contactId, setTimeout(() => runClara(contactId), 6000));
+  timers.set(contactId, setTimeout(() => runClara(contactId), 1500)); // espera 1,5 s para juntar mensagens seguidas
 }
 async function runClara(contactId) {
   timers.delete(contactId);
@@ -60,6 +60,7 @@ async function runClara(contactId) {
     return;
   }
   busy.add(contactId);
+  wa.typing(contact);
   try {
     let text;
     try { text = await clara.reply(contact); }

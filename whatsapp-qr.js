@@ -134,9 +134,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function sendText(jid, text) {
   ensure();
-  // Mostra "digitando..." por alguns segundos, como uma pessoa
+  // "digitando..." já aparece desde que a mensagem do cliente chega (typing); aqui só uma pausa curta
   await sock.sendPresenceUpdate('composing', jid).catch(() => {});
-  await sleep(Math.min(4000, 1000 + text.length * 15));
+  await sleep(400);
   await sock.sendPresenceUpdate('paused', jid).catch(() => {});
   const r = await sock.sendMessage(jid, { text });
   sentIds.add(r.key.id);
@@ -170,4 +170,7 @@ async function pairCode(phone) {
   return code.match(/.{1,4}/g).join('-');
 }
 
-module.exports = { start, sendText, sendImage, logout, pairCode, state };
+// Mostra "digitando..." para o cliente enquanto a Clara pensa
+function typing(jid) { if (sock && state.status === 'conectado') sock.sendPresenceUpdate('composing', jid).catch(() => {}); }
+
+module.exports = { typing, start, sendText, sendImage, logout, pairCode, state };
