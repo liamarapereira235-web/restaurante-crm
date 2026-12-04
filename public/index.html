@@ -102,6 +102,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
   <a href="#disparos">📣 Disparos</a>
   <a href="#contatos">🧾 Pedidos</a>
   <a href="#config">⚙️ Configurações</a>
+  <a href="#" onclick="guia();return false">❓ Passo a passo</a>
   <div class="foot">
     <a class="pill" href="#whatsapp"><span class="dot" id="waDot"></span>WhatsApp</a>
     <a class="pill" href="#impressora"><span class="dot" id="prDot"></span>Impressora</a>
@@ -138,7 +139,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
         <button class="ghost" onclick="delMenuPhoto()">Remover foto</button></div>
     </div></div>
   <div class="card" style="margin-bottom:16px"><h3>📢 Status do WhatsApp</h3>
-    <p class="muted" style="margin-top:-6px">É automático: ao colocar a foto do cardápio lá em cima, o sistema posta nos status, nesta ordem: 1º o cardápio, 2º o texto de encomendas, 3º as imagens abaixo. <b>Não coloque o cardápio aqui embaixo.</b></p>
+    <p class="muted" style="margin-top:-6px">É automático: ao colocar a foto do cardápio lá em cima, o sistema posta nos status nesta ordem 👇 (o cardápio entra sozinho, não adicione ele aqui).</p>
     <div id="stList" class="row" style="flex-wrap:wrap;gap:10px"></div>
     <label>Adicionar imagem</label><input type="file" id="stFile" accept="image/jpeg,image/png" onchange="addStatusImg()">
     <label>Texto que vai logo depois do cardápio</label><textarea id="stText" rows="2"></textarea>
@@ -365,12 +366,16 @@ async function sendMenuPhoto() {
     else if (r.status?.error) toast('Status não postado: ' + r.status.error, 1);
   }
   catch (e) { toast(e.message, 1); }
-  $('#mpFile').value = ''; loadMenuPhoto();
+  $('#mpFile').value = ''; loadMenuPhoto(); loadStatusExtras();
 }
 async function saveMenuText() { await api('/menu-photo-text', { method: 'PUT', body: { text: $('#mpText').value } }); toast('✔ Cardápio de hoje salvo'); }
 async function loadStatusExtras() {
   const r = await api('/status-extras');
-  $('#stList').innerHTML = r.files.map((f) => `<div style="position:relative"><img src="/uploads/${esc(f)}" style="width:110px;height:110px;object-fit:cover;border-radius:10px;display:block"><button class="ghost" title="Remover" style="position:absolute;top:2px;right:2px;background:#fff" onclick="delStatusImg('${esc(f)}')">✕</button></div>`).join('') || '<span class="muted">Nenhuma imagem extra.</span>';
+  const mp = await api('/menu-photo');
+  const tag = (t) => `<span style="position:absolute;bottom:4px;left:4px;background:#000a;color:#fff;font-size:11px;padding:1px 6px;border-radius:6px">${t}</span>`;
+  const first = `<div style="position:relative">${mp.url ? `<img src="${esc(mp.url)}" style="width:110px;height:110px;object-fit:cover;border-radius:10px;display:block;outline:3px solid var(--pri2)">` : '<div style="width:110px;height:110px;border-radius:10px;background:#eee;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px" class="muted">Sem foto do cardápio hoje</div>'}${tag('1º Cardápio')}</div>`
+    + `<div style="position:relative;width:110px;height:110px;border-radius:10px;background:#ff922b;color:#fff;font-size:11px;padding:8px;overflow:hidden">${esc(r.text)}${tag('2º Texto')}</div>`;
+  $('#stList').innerHTML = first + r.files.map((f, i) => `<div style="position:relative"><img src="/uploads/${esc(f)}" style="width:110px;height:110px;object-fit:cover;border-radius:10px;display:block"><button class="ghost" title="Remover" style="position:absolute;top:2px;right:2px;background:#fff" onclick="delStatusImg('${esc(f)}')">✕</button>${tag((i + 3) + 'º')}</div>`).join('');
   if (document.activeElement !== $('#stText')) $('#stText').value = r.text;
   const l = await api('/menu-photo/status'); $('#stLog').textContent = l.msg ? 'Último envio: ' + l.msg : '';
 }
@@ -396,6 +401,7 @@ async function clearStatus() {
   const r = await api('/status/clear', { method: 'POST' });
   if (r.error) return toast(r.error, 1);
   toast(r.apagados ? `🗑️ ${r.apagados} status apagados` : 'Nenhum status do sistema para apagar', !r.apagados);
+  alert('Status postados ANTES de hoje (ou postados direto pelo celular) só podem ser apagados no celular: WhatsApp → Atualizações → Meu status → segure → Apagar.');
 }
 function watchStatus() {
   const t = setInterval(async () => {
@@ -477,9 +483,13 @@ async function setupBroadcast() {
   if (qr) $('#bMode').value = 'text';
   bModeChange(); $('#bQrWarn').style.display = qr ? '' : 'none'; $('#bMetaRule').style.display = qr ? 'none' : '';
 }
+function guia() { $('#guia').style.display = 'flex'; }
+let waAntes = null;
 async function loadWa() {
   const w = await api('/whatsapp');
   const ok = w.status === 'conectado';
+  if (ok && waAntes !== true) guia(); // mostra o passo a passo sempre que o número conecta / o painel abre
+  waAntes = ok;
   $('#waDot').className = 'dot ' + (ok ? 'ok' : 'no');
   if (!$('#p-whatsapp').classList.contains('on')) return;
   if (w.mode === 'meta') { $('#waStatus').innerHTML = '<span class="badge on">● Conectado</span> pela API oficial da Meta.'; $('#waQr').innerHTML = ''; return; }
@@ -535,5 +545,20 @@ async function init() {
 }
 init().catch(() => {});
 </script>
+<div id="guia" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;align-items:center;justify-content:center;padding:16px">
+ <div class="card" style="max-width:520px;width:100%;max-height:90vh;overflow:auto;background:#fff">
+  <h3>👋 Passo a passo do dia</h3>
+  <ol style="line-height:1.7;padding-left:20px">
+   <li><b>WhatsApp conectado?</b> A bolinha do WhatsApp no menu tem que estar verde.</li>
+   <li><b>Impressora:</b> deixe o computador da impressora ligado (bolinha verde).</li>
+   <li><b>Dia de marmita:</b> vá em <b>🍢 Cardápio do dia</b> e coloque a <b>foto do cardápio</b> lá em cima. Pronto: a Clara lê sozinha e o sistema posta nos status (cardápio → texto de encomendas → cartazes).</li>
+   <li><b>Dia só de assados:</b> não coloque foto. Ligue só os assados que tem hoje na lista.</li>
+   <li><b>Conferir:</b> veja se o texto "O que a Clara leu" está certo. Se errou algo, corrija e clique <b>Salvar correção</b>.</li>
+   <li><b>Pedidos:</b> chegam em <b>📋 Funil de pedidos</b> e imprimem 2 vias sozinhos (restaurante e motoboy).</li>
+   <li><b>Cliente pediu atendente?</b> A conversa aparece em <b>💬 Conversas</b> marcada para você responder.</li>
+   <li><b>Errou o status?</b> Em Cardápio do dia clique <b>🗑️ Apagar status postados</b>.</li>
+  </ol>
+  <button onclick="$('#guia').style.display='none'">Entendi</button>
+ </div></div>
 </body>
 </html>
