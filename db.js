@@ -128,6 +128,14 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_status_v2'").get()) {
   db.prepare("INSERT INTO settings (key, value) VALUES ('seed_status_v2', '1')").run();
 }
 
+// v3: nova versão da imagem de preços (igual ao cartaz)
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_status_v3'").get()) {
+  const src = path.join(__dirname, 'status-padrao', 'precos-fim-de-semana.jpg');
+  const dst = path.join(UPLOAD_DIR, 'status-precos-fim-de-semana.jpg');
+  if (fs.existsSync(src) && fs.existsSync(dst)) fs.copyFileSync(src, dst);
+  db.prepare("INSERT INTO settings (key, value) VALUES ('seed_status_v3', '1')").run();
+}
+
 function getSettings() {
   const out = {};
   for (const r of db.prepare('SELECT key, value FROM settings').all()) out[r.key] = r.value;
