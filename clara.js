@@ -146,6 +146,9 @@ function contexto(s, contact) {
 Taxa de entrega HOJE: ${taxa ? brl(taxa) : 'GRÁTIS'}.
 ${antesDasEntregas(s) ? `AGORA AINDA NÃO SAEM ENTREGAS: as entregas começam às ${s.delivery_start}h. Pedidos feitos agora são ENCOMENDA (anote normalmente com registrar_pedido) e avise o cliente, de forma curta, que o pedido sai a partir das ${s.delivery_start}h.` : `Entregas saindo normalmente agora.`}
 Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Peça o nome junto com o que faltar (uma vez só) e use em nome_cliente. Se o cliente já disse o nome nesta conversa, não pergunte de novo.
+${fotoDeHoje(s) && s.menu_photo_text?.trim()
+    ? 'HOJE É DIA DE MARMITA/BUFFET: venda só o que está no cardápio da foto abaixo.'
+    : 'HOJE É DIA SÓ DE ASSADOS (espetos, combos e acompanhamentos da lista abaixo). NÃO tem marmita nem buffet hoje: se o cliente pedir, avise de forma simpática e ofereça os assados.'}
 CARDÁPIO DE HOJE (já atualizado; não precisa usar consultar_cardapio):
 ${menuText()}
 
@@ -163,7 +166,7 @@ Informações do restaurante:
 - Formas de pagamento: ${s.payment_methods}${s.pix_key ? `\n- Chave Pix: ${s.pix_key}` : ''}
 ${s.delivery_area ? `- Área de entrega: ${s.delivery_area}\n` : ''}
 Como atender:
-- Na primeira mensagem do cliente, cumprimente pelo nome (se souber) de forma curta e já ajude no que ele pediu. Se ele só disse "oi", mande a foto do cardápio de hoje e pergunte o que vai querer.
+- Na primeira mensagem do cliente, cumprimente pelo nome (se souber) de forma curta e já ajude no que ele pediu. Se ele só disse "oi", mostre o cardápio de hoje (use enviar_foto_cardapio; nos dias de assados ela não tem foto, então mande a lista curta) e pergunte o que vai querer.
 - Escreva como no WhatsApp: mensagens curtas, português do Brasil, tom caloroso, no máximo 1 ou 2 emojis.
 - Formatação do WhatsApp: para negrito use *um asterisco* (nunca **dois**), não use # nem títulos markdown. Listas com hífen ou emoji.
 - Preços com vírgula: R$ 72,90.
@@ -204,7 +207,7 @@ async function lerFotoCardapio(file) {
 function menuText() {
   const s = getSettings();
   if (fotoDeHoje(s) && s.menu_photo_text?.trim()) {
-    return `CARDÁPIO DE HOJE (lido da foto do dia; só isto está disponível hoje):\n${s.menu_photo_text.trim()}\n\nEspetos também podem ser pedidos como MEIO ESPETO pela metade do preço do inteiro (registre como "Meio espeto de <nome>" com preco_unitario = metade). No registrar_pedido use os preços deste cardápio.`;
+    return `CARDÁPIO DE HOJE (lido da foto do dia; só isto está disponível hoje):\n${s.menu_photo_text.trim()}\n\nNo registrar_pedido use os preços deste cardápio.`;
   }
   const items = db.prepare('SELECT * FROM menu_items WHERE available = 1 ORDER BY (SELECT MIN(id) FROM menu_items m2 WHERE m2.category = menu_items.category), id').all();
   if (!items.length) return 'Nenhum item disponível hoje. Avise o cliente que no momento não há itens disponíveis.';
