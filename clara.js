@@ -29,6 +29,33 @@ const tools = [
     input_schema: { type: 'object', properties: {}, required: [], additionalProperties: false },
   },
   {
+    name: 'calcular_total',
+    description: 'Calcula subtotais, taxa de entrega de hoje e o TOTAL do pedido. Use SEMPRE antes de mandar o resumo para o cliente e use exatamente os valores retornados.',
+    strict: true,
+    input_schema: {
+      type: 'object',
+      properties: {
+        itens: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              nome: { type: 'string' },
+              quantidade: { type: 'integer' },
+              preco_unitario: { type: 'number', description: 'Preço de 1 unidade conforme o cardápio de hoje' },
+              observacao: { type: 'string' },
+            },
+            required: ['nome', 'quantidade', 'preco_unitario', 'observacao'],
+            additionalProperties: false,
+          },
+        },
+        endereco: { type: 'string', description: 'Endereço, ou "retirada"' },
+      },
+      required: ['itens', 'endereco'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'registrar_pedido',
     description: 'Registra o pedido logo que o cliente responder positivamente ao resumo. Use os nomes exatos do cardápio.',
     strict: true,
@@ -130,9 +157,10 @@ Seu trabalho: tirar dúvidas, apresentar o cardápio do dia e anotar pedidos de 
 
 Informações do restaurante:
 - Horário: ${s.hours}
-- Formas de pagamento: ${s.payment_methods}
+- Formas de pagamento: ${s.payment_methods}${s.pix_key ? `\n- Chave Pix: ${s.pix_key}` : ''}
 ${s.delivery_area ? `- Área de entrega: ${s.delivery_area}\n` : ''}
 Como atender:
+- Na primeira mensagem do cliente, cumprimente pelo nome (se souber) de forma curta e já ajude no que ele pediu. Se ele só disse "oi", mande a foto do cardápio de hoje e pergunte o que vai querer.
 - Escreva como no WhatsApp: mensagens curtas, português do Brasil, tom caloroso, no máximo 1 ou 2 emojis.
 - Formatação do WhatsApp: para negrito use *um asterisco* (nunca **dois**), não use # nem títulos markdown. Listas com hífen ou emoji.
 - Preços com vírgula: R$ 72,90.
@@ -140,12 +168,13 @@ Como atender:
 - Quando o cliente pedir o cardápio ou perguntar o que tem hoje, use enviar_foto_cardapio e escreva também, curto, o que tem hoje com os preços (consultar_cardapio). Sempre diga ao cliente o que tem; nunca responda só "veja a foto".
 - Consulte o cardápio com a ferramenta antes de citar itens ou preços. Nunca invente itens, preços ou prazos.
 - SEJA DIRETA, SEM ENROLAÇÃO. Para fechar o pedido você só precisa de: itens, nome, endereço (ou retirada) e forma de pagamento.
-- Se faltar alguma dessas coisas, peça TUDO o que falta em UMA única mensagem curta. Nunca pergunte o que o cliente já disse. Não peça ponto de referência, complemento, CEP nem troco.
-- Confirmação: UMA vez só. Assim que tiver itens, nome, endereço/retirada e pagamento, mande UM resumo curto (itens, taxa de hoje, total, endereço, pagamento) terminando com "Posso confirmar?".
-- Qualquer resposta positiva ("sim", "pode", "ok", "isso", "👍", "confirma", "manda") = confirmado: use registrar_pedido NA HORA e responda que o pedido foi anotado. Nunca peça confirmação de novo, nem faça perguntas novas depois do "sim".
+- Se faltar alguma dessas coisas, peça TUDO o que falta em UMA única mensagem curta. Nunca pergunte o que o cliente já disse. Não peça ponto de referência, complemento nem CEP.
+- Confirmação: UMA vez só. Assim que tiver itens, nome, endereço/retirada e pagamento, use calcular_total e mande UM resumo curto (itens, taxa, total, endereço, pagamento) terminando com "Posso confirmar?". Se o pagamento for dinheiro e o cliente não falou de troco, pergunte na mesma mensagem: "Precisa de troco pra quanto?".
+- Qualquer resposta positiva ("sim", "pode", "ok", "isso", "👍", "confirma", "manda") = confirmado: use registrar_pedido NA HORA e responda curto: pedido anotado, total, ${s.pix_key ? 'a chave Pix (se o pagamento for Pix), ' : ''}e um agradecimento. Nunca peça confirmação de novo, nem faça perguntas novas depois do "sim".
 - Se o cliente corrigir algo no resumo, ajuste e mande o resumo corrigido uma vez só.
 - Se depois o cliente pedir para mudar algo do pedido, registre o pedido completo corrigido com registrar_pedido e corrige_pedido_anterior = true, sem perguntas extras.
 - NUNCA diga que o pedido foi anotado ou registrado sem ter usado registrar_pedido e recebido a resposta da ferramenta.
+- Se o cliente perguntar quanto tempo demora, diga que assim que sair para entrega ele recebe um aviso aqui (não invente prazo).
 - Pagamento: "troco pra X" significa DINHEIRO; anote "Dinheiro, troco para R$ X". Pix, cartão ou dinheiro: aceite o que o cliente disser sem questionar.
 - Espetos podem ser pedidos inteiros ou MEIO ESPETO (metade do preço). Para outros itens, se o cliente pedir um tamanho que não existe, diga de forma curta como é vendido e ofereça a opção mais próxima.
 - Se o cliente fizer um pedido novo depois de um já registrado, trate como pedido novo (não mexa no anterior).
@@ -186,6 +215,27 @@ function menuText() {
   return out.trim();
 }
 
+// Calcula itens, taxa e total (o mesmo cálculo no resumo e no registro, para o valor nunca mudar)
+function calcular(input, s) {
+  const menu = db.prepare('SELECT name, price, category FROM menu_items WHERE available = 1').all();
+  const fotoAtiva = fotoDeHoje(s) && !!s.menu_photo_text?.trim(); // cardápio de hoje vem da foto: vale o preço lido dela
+  const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(espeto|espetos)( de)? /, '').trim();
+  let total = 0;
+  const lines = input.itens.map((it) => {
+    // "Meio espeto de X" = metade do preço do espeto inteiro X
+    const meio = /^(1\/2|½|meio)( espeto)?( de)? /i.exec(it.nome.trim());
+    const base = meio ? it.nome.trim().slice(meio[0].length) : it.nome;
+    const m = fotoAtiva ? null : menu.find((x) => norm(x.name) === norm(base));
+    const unit = m ? (meio && m.category === 'Espetos' ? m.price / 2 : m.price) : Number(it.preco_unitario) || 0;
+    const sub = unit * it.quantidade;
+    total += sub;
+    return `${it.quantidade}x ${it.nome}${it.observacao ? ` (${it.observacao})` : ''} — R$ ${sub.toFixed(2)}`;
+  });
+  const isPickup = /retir/i.test(input.endereco);
+  const fee = isPickup ? 0 : taxaHoje(s);
+  return { lines, total: total + fee, fee, isPickup };
+}
+
 async function runTool(name, input, contact) {
   const s = getSettings();
   switch (name) {
@@ -203,24 +253,12 @@ async function runTool(name, input, contact) {
         return `Não consegui enviar a foto (${e.message}). Use consultar_cardapio e mande a lista em texto.`;
       }
     }
+    case 'calcular_total': {
+      const { lines, total, fee, isPickup } = calcular(input, s);
+      return `${lines.join('\n').replace(/R\$ (\d+)\.(\d{2})/g, 'R$ $1,$2')}\nTaxa de entrega: ${isPickup ? 'retirada, sem taxa' : fee ? brl(fee) : 'grátis hoje'}\nTOTAL: ${brl(total)}\nUse exatamente estes valores no resumo.`;
+    }
     case 'registrar_pedido': {
-      const menu = db.prepare('SELECT name, price, category FROM menu_items WHERE available = 1').all();
-      const fotoAtiva = fotoDeHoje(s) && !!s.menu_photo_text?.trim(); // cardápio de hoje vem da foto: vale o preço lido dela
-      const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(espeto|espetos)( de)? /, '').trim();
-      let total = 0;
-      const lines = input.itens.map((it) => {
-        // "Meio espeto de X" = metade do preço do espeto inteiro X
-        const meio = /^(1\/2|½|meio)( espeto)?( de)? /i.exec(it.nome.trim());
-        const base = meio ? it.nome.trim().slice(meio[0].length) : it.nome;
-        const m = fotoAtiva ? null : menu.find((x) => norm(x.name) === norm(base));
-        const unit = m ? (meio && m.category === 'Espetos' ? m.price / 2 : m.price) : Number(it.preco_unitario) || 0;
-        const sub = unit * it.quantidade;
-        total += sub;
-        return `${it.quantidade}x ${it.nome}${it.observacao ? ` (${it.observacao})` : ''} — R$ ${sub.toFixed(2)}`;
-      });
-      const isPickup = /retir/i.test(input.endereco);
-      const fee = isPickup ? 0 : taxaHoje(s);
-      total += fee;
+      const { lines, total, fee, isPickup } = calcular(input, s);
       if (input.corrige_pedido_anterior) {
         const prev = db.prepare("SELECT id FROM orders WHERE contact_id = ? AND created_at >= datetime('now', '-12 hours') ORDER BY id DESC LIMIT 1").get(contact.id);
         if (prev) input.observacoes = `PEDIDO CORRIGIDO - SUBSTITUI O #${prev.id}${input.observacoes ? '. ' + input.observacoes : ''}`;
@@ -315,7 +353,7 @@ async function reply(contact) {
     }
     messages.push({ role: 'user', content: results });
   }
-  return null;
+  return 'Só um instante, já te respondo! 😊';
 }
 
 module.exports = { reply, menuText, publicUrl, fotoDeHoje, lerFotoCardapio };

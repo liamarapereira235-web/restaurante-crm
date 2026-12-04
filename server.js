@@ -61,11 +61,20 @@ async function runClara(contactId) {
   }
   busy.add(contactId);
   try {
-    const text = await clara.reply(contact);
+    let text;
+    try { text = await clara.reply(contact); }
+    catch (e) {
+      // Falha momentânea da IA: tenta de novo uma vez antes de chamar um atendente
+      console.error('Erro na Clara (tentando de novo):', e.message);
+      await new Promise((r) => setTimeout(r, 4000));
+      text = await clara.reply(contact);
+    }
     if (text) await sendToContact(contact, text, 'clara');
   } catch (e) {
     console.error('Erro na Clara:', e.message);
     addMessage(contactId, 'out', 'sistema', `Erro da IA: ${e.message}`);
+    db.prepare(`UPDATE contacts SET status = 'esperando', ai_enabled = 0 WHERE id = ?`).run(contactId);
+    await sendToContact(contact, 'Só um instante, já vou te atender! 😊', 'clara');
   } finally {
     busy.delete(contactId);
   }
