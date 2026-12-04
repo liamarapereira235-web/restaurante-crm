@@ -154,9 +154,10 @@ async function sendImage(jid, localPath, caption = '') {
 // localPath = foto (ou null para status só de texto)
 async function postStatus(localPath, caption, jids) {
   ensure();
-  const me = sock.user?.id ? [B.jidNormalizedUser(sock.user.id)] : [];
   const content = localPath ? { image: fs.readFileSync(localPath), caption } : { text: caption };
-  const opts = { statusJidList: [...new Set([...me, ...jids])], broadcast: true };
+  // Sem o próprio número na lista: o WhatsApp já mostra o status no celular do restaurante (incluir duplicava)
+  const meNum = (sock.user?.id || '').split(':')[0].split('@')[0];
+  const opts = { statusJidList: [...new Set(jids)].filter((j) => !j.startsWith(meNum + '@')), broadcast: true };
   if (!localPath) { opts.backgroundColor = '#e8590c'; opts.font = 1; }
   await sock.sendMessage('status@broadcast', content, opts);
 }

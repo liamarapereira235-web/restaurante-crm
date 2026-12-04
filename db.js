@@ -116,6 +116,18 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_status_v1'").get()) {
   db.prepare("INSERT INTO settings (key, value) VALUES ('seed_status_v1', '1')").run();
 }
 
+// v2: imagem de preços de fim de semana (vai na frente dos cartões fidelidade)
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_status_v2'").get()) {
+  const src = path.join(__dirname, 'status-padrao', 'precos-fim-de-semana.jpg');
+  if (fs.existsSync(src)) {
+    fs.copyFileSync(src, path.join(UPLOAD_DIR, 'status-precos-fim-de-semana.jpg'));
+    let list = []; try { list = JSON.parse(db.prepare("SELECT value FROM settings WHERE key = 'status_extras'").get()?.value || '[]'); } catch {}
+    list = ['status-precos-fim-de-semana.jpg', ...list.filter((f) => f !== 'status-precos-fim-de-semana.jpg')];
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('status_extras', ?)").run(JSON.stringify(list));
+  }
+  db.prepare("INSERT INTO settings (key, value) VALUES ('seed_status_v2', '1')").run();
+}
+
 function getSettings() {
   const out = {};
   for (const r of db.prepare('SELECT key, value FROM settings').all()) out[r.key] = r.value;
