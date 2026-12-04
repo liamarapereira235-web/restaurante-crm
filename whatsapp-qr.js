@@ -159,7 +159,14 @@ async function postStatus(localPath, caption, jids) {
   const meNum = (sock.user?.id || '').split(':')[0].split('@')[0];
   const opts = { statusJidList: [...new Set(jids)].filter((j) => !j.startsWith(meNum + '@')), broadcast: true };
   if (!localPath) { opts.backgroundColor = '#e8590c'; opts.font = 1; }
-  await sock.sendMessage('status@broadcast', content, opts);
+  const r = await sock.sendMessage('status@broadcast', content, opts);
+  return r.key;
+}
+
+// Apaga um status já postado
+async function deleteStatus(key, jids) {
+  ensure();
+  await sock.sendMessage('status@broadcast', { delete: key }, { statusJidList: [...new Set(jids)], broadcast: true });
 }
 
 // Desconecta e apaga a sessão salva: o sistema gera um QR code novo em seguida
@@ -185,4 +192,4 @@ async function pairCode(phone) {
 // Mostra "digitando..." para o cliente enquanto a Clara pensa
 function typing(jid) { if (sock && state.status === 'conectado') sock.sendPresenceUpdate('composing', jid).catch(() => {}); }
 
-module.exports = { postStatus, typing, start, sendText, sendImage, logout, pairCode, state };
+module.exports = { deleteStatus, postStatus, typing, start, sendText, sendImage, logout, pairCode, state };

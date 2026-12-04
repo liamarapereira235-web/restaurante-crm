@@ -142,7 +142,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
     <div id="stList" class="row" style="flex-wrap:wrap;gap:10px"></div>
     <label>Adicionar imagem</label><input type="file" id="stFile" accept="image/jpeg,image/png" onchange="addStatusImg()">
     <label>Texto que vai logo depois do cardápio</label><textarea id="stText" rows="2"></textarea>
-    <div class="row" style="margin-top:8px"><button class="sec" onclick="saveStatusText()">Salvar texto</button><button id="stBtn" class="sec" onclick="postStatus()">📢 Postar de novo</button></div>
+    <div class="row" style="margin-top:8px"><button class="sec" onclick="saveStatusText()">Salvar texto</button><button id="stBtn" class="sec" onclick="postStatus()">📢 Postar de novo</button><button class="ghost" onclick="clearStatus()">🗑️ Apagar status postados</button></div>
     <p id="stLog" class="muted"></p>
   </div>
   <div class="card"><h3>🍢 Cardápio dos assados</h3><p class="muted" style="margin-top:-6px">Dia sem foto = dia só de assados: a Clara vende só o que estiver ligado aqui. Com foto = dia de marmita.</p>
@@ -390,6 +390,12 @@ async function postStatus() {
   if (r.error) { $('#stBtn').disabled = false; return toast(r.error, 1); }
   toast(`📢 Postando ${r.itens} status para ${r.total} contatos...`);
   watchStatus();
+}
+async function clearStatus() {
+  if (!confirm('Apagar dos status tudo o que o sistema postou nas últimas 24h?')) return;
+  const r = await api('/status/clear', { method: 'POST' });
+  if (r.error) return toast(r.error, 1);
+  toast(r.apagados ? `🗑️ ${r.apagados} status apagados` : 'Nenhum status do sistema para apagar', !r.apagados);
 }
 function watchStatus() {
   const t = setInterval(async () => {

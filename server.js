@@ -344,7 +344,11 @@ function postarStatus(caption, force) {
   (async () => {
     const erros = []; let ok = 0;
     for (const [file, cap, nome] of fila) {
-      try { await wa.postStatus(file, cap, contacts); ok++; }
+      try {
+        const key = await wa.postStatus(file, cap, contacts); ok++;
+        // Guarda o identificador para poder apagar depois
+        if (key) { const ks = statusKeys(); ks.push({ key, at: Date.now() }); saveStatusKeys(ks); }
+      }
       catch (e) { erros.push(`${nome}: ${e.message}`); console.error('Erro ao postar status', nome, e); }
       statusLog.msg = `Postando ${ok + erros.length} de ${fila.length}...`;
       await new Promise((r) => setTimeout(r, 2500));
@@ -354,6 +358,21 @@ function postarStatus(caption, force) {
   })();
   return { ok: true, total: contacts.length, itens: fila.length };
 }
+function statusKeys() { try { return JSON.parse(getSettings().status_keys || '[]').filter((k) => Date.now() - k.at < 26 * 3600e3); } catch { return []; } }
+function saveStatusKeys(ks) { db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('status_keys', ?)").run(JSON.stringify(ks)); }
+api.post('/status/clear', async (_req, res) => {
+  if (wa.status().status !== 'conectado') return res.json({ error: 'WhatsApp desconectado.' });
+  const ks = statusKeys();
+  const contacts = db.prepare('SELECT phone FROM contacts WHERE opt_out = 0').all().filter((c) => /^\d{10,15}$/.test(c.phone));
+  let ok = 0; const falhas = [];
+  for (const k of ks) {
+    try { await wa.deleteStatus(k.key, contacts); ok++; } catch (e) { falhas.push(k); console.error('Erro ao apagar status', e.message); }
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  saveStatusKeys(falhas);
+  db.prepare("UPDATE settings SET value = '0' WHERE key = 'status_last_at'").run();
+  res.json({ ok: true, apagados: ok, falhas: falhas.length });
+});
 api.post('/menu-photo/status', (req, res) => res.json(postarStatus(req.body.caption, req.body.force)));
 api.get('/menu-photo/status', (_req, res) => res.json(statusLog));
 api.get('/status-extras', (_req, res) => res.json({ files: extras(), text: getSettings().status_text || '' }));
