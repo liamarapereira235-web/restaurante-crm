@@ -138,11 +138,11 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
         <button class="ghost" onclick="delMenuPhoto()">Remover foto</button></div>
     </div></div>
   <div class="card" style="margin-bottom:16px"><h3>📢 Status do WhatsApp</h3>
-    <p class="muted" style="margin-top:-6px">O botão "Postar nos status" manda, nesta ordem: 1º a foto do cardápio do dia, 2º o texto de encomendas, 3º as imagens abaixo.</p>
+    <p class="muted" style="margin-top:-6px">É automático: ao colocar a foto do cardápio lá em cima, o sistema posta nos status, nesta ordem: 1º o cardápio, 2º o texto de encomendas, 3º as imagens abaixo. <b>Não coloque o cardápio aqui embaixo.</b></p>
     <div id="stList" class="row" style="flex-wrap:wrap;gap:10px"></div>
     <label>Adicionar imagem</label><input type="file" id="stFile" accept="image/jpeg,image/png" onchange="addStatusImg()">
     <label>Texto que vai logo depois do cardápio</label><textarea id="stText" rows="2"></textarea>
-    <div class="row" style="margin-top:8px"><button class="sec" onclick="saveStatusText()">Salvar texto</button><button id="stBtn" onclick="postStatus()">📢 Postar nos status agora</button></div>
+    <div class="row" style="margin-top:8px"><button class="sec" onclick="saveStatusText()">Salvar texto</button><button id="stBtn" class="sec" onclick="postStatus()">📢 Postar de novo</button></div>
     <p id="stLog" class="muted"></p>
   </div>
   <div class="card"><h3>🍢 Cardápio dos assados</h3><p class="muted" style="margin-top:-6px">Dia sem foto = dia só de assados: a Clara vende só o que estiver ligado aqui. Com foto = dia de marmita.</p>
@@ -361,6 +361,8 @@ async function sendMenuPhoto() {
   try {
     const r = await api('/menu-photo', { method: 'POST', body: { data: await readFile($('#mpFile')) } }); if (r.error) throw new Error(r.error);
     toast(r.text ? '📷 Foto lida! Confira os preços abaixo' : '📷 Foto salva, mas não consegui ler: escreva os itens abaixo', !r.text);
+    if (r.status?.ok) { toast(`📢 Postando nos status automaticamente (${r.status.itens} status)`); watchStatus(); }
+    else if (r.status?.error) toast('Status não postado: ' + r.status.error, 1);
   }
   catch (e) { toast(e.message, 1); }
   $('#mpFile').value = ''; loadMenuPhoto();
@@ -387,6 +389,9 @@ async function postStatus() {
   if (r.confirm) { if (confirm(r.confirm)) r = await api('/menu-photo/status', { method: 'POST', body: { caption, force: true } }); else { $('#stBtn').disabled = false; return; } }
   if (r.error) { $('#stBtn').disabled = false; return toast(r.error, 1); }
   toast(`📢 Postando ${r.itens} status para ${r.total} contatos...`);
+  watchStatus();
+}
+function watchStatus() {
   const t = setInterval(async () => {
     const l = await api('/menu-photo/status'); $('#stLog').textContent = l.msg;
     if (!l.running) { clearInterval(t); $('#stBtn').disabled = false; toast(l.msg, /Erros/.test(l.msg)); }

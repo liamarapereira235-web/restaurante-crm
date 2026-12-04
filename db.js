@@ -84,6 +84,7 @@ const DEFAULT_SETTINGS = {
   payment_methods: 'Pix, dinheiro, cartão na entrega',
   pix_key: '',
   instagram: '',
+  status_caption: 'Cardápio de hoje 😋 Peça pelo WhatsApp!',
   status_text: 'Já estamos aceitando encomendas! 📲 Faça a sua pelo WhatsApp.',
   weekday_prices: '- Marmita c/1 carne: R$ 22,90\n- Marmita c/2 carnes: R$ 27,90\n- Buffet c/1 carne: R$ 24,90\n- Buffet c/2 carnes: R$ 29,90',
   sunday_prices: '- Marmita c/1 carne: R$ 25,90\n- Marmita c/2 carnes: R$ 30,90\n- Buffet livre: R$ 36,90\n- Almoço c/1 carne: R$ 27,90\n- Almoço c/2 carnes: R$ 32,90',
@@ -128,12 +129,12 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_status_v2'").get()) {
   db.prepare("INSERT INTO settings (key, value) VALUES ('seed_status_v2', '1')").run();
 }
 
-// v4: nova versão da imagem de preços (igual ao cartaz)
-if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_status_v4'").get()) {
+// v5: versão da imagem de preços (igual ao cartaz)
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_status_v5'").get()) {
   const src = path.join(__dirname, 'status-padrao', 'precos-fim-de-semana.jpg');
   const dst = path.join(UPLOAD_DIR, 'status-precos-fim-de-semana.jpg');
   if (fs.existsSync(src) && fs.existsSync(dst)) fs.copyFileSync(src, dst);
-  db.prepare("INSERT INTO settings (key, value) VALUES ('seed_status_v4', '1')").run();
+  db.prepare("INSERT INTO settings (key, value) VALUES ('seed_status_v5', '1')").run();
 }
 
 function getSettings() {

@@ -318,39 +318,43 @@ api.post('/menu-photo', (req, res) => {
   set.run('menu_photo_text', '');
   // A Clara lê a foto e transcreve os itens e preços
   clara.lerFotoCardapio(file)
-    .then((t) => { set.run('menu_photo_text', t); res.json({ ok: true, text: t }); })
-    .catch((e) => { console.error('Erro ao ler foto do cardápio:', e.message); res.json({ ok: true, text: '', readError: e.message }); });
+    .then((t) => { set.run('menu_photo_text', t); res.json({ ok: true, text: t, status: postarStatus(undefined, true) }); })
+    .catch((e) => { console.error('Erro ao ler foto do cardápio:', e.message); res.json({ ok: true, text: '', readError: e.message, status: postarStatus(undefined, true) }); });
 });
 const extras = () => { try { return JSON.parse(getSettings().status_extras || '[]'); } catch { return []; } };
 // Posta nos status: 1º foto do cardápio do dia, 2º texto de encomendas, depois as imagens fixas (fidelidade)
 let statusLog = { running: false, msg: '' };
-api.post('/menu-photo/status', async (req, res) => {
+// Posta nos status: 1º cardápio do dia, 2º texto de encomendas, 3º imagens fixas. Roda em segundo plano.
+function postarStatus(caption, force) {
   const s = getSettings();
-  if (!s.menu_photo) return res.json({ error: 'Coloque a foto do cardápio primeiro' });
-  if (wa.status().status !== 'conectado') return res.json({ error: 'WhatsApp desconectado. Conecte no menu WhatsApp.' });
-  if (statusLog.running) return res.json({ error: 'Já está postando, aguarde.' });
+  if (!s.menu_photo) return { error: 'Coloque a foto do cardápio primeiro' };
+  if (wa.status().status !== 'conectado') return { error: 'WhatsApp desconectado. Conecte no menu WhatsApp.' };
+  if (statusLog.running) return { error: 'Já está postando, aguarde.' };
   // Evita postar o mesmo cardápio duas vezes sem querer
-  if (!req.body.force && s.status_last_photo === s.menu_photo && Date.now() - Number(s.status_last_at || 0) < 6 * 3600e3)
-    return res.json({ confirm: 'Este cardápio já foi postado nos status hoje. Postar de novo?' });
+  if (!force && s.status_last_photo === s.menu_photo && Date.now() - Number(s.status_last_at || 0) < 6 * 3600e3)
+    return { confirm: 'Este cardápio já foi postado nos status hoje. Postar de novo?' };
   const up = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
   up.run('status_last_photo', s.menu_photo); up.run('status_last_at', String(Date.now()));
   // Status precisa do número de telefone de cada contato (não do identificador interno)
   const contacts = db.prepare('SELECT phone FROM contacts WHERE opt_out = 0').all().filter((c) => /^\d{10,15}$/.test(c.phone));
-  const fila = [[path.join(UPLOAD_DIR, s.menu_photo), String(req.body.caption || ''), 'cardápio']];
+  const fila = [[path.join(UPLOAD_DIR, s.menu_photo), String(caption ?? s.status_caption ?? ''), 'cardápio']];
   if (s.status_text?.trim()) fila.push([null, s.status_text.trim(), 'texto de encomendas']);
   for (const f of extras()) if (fs.existsSync(path.join(UPLOAD_DIR, f))) fila.push([path.join(UPLOAD_DIR, f), '', f.replace(/^status-|\.\w+$/g, '')]);
   statusLog = { running: true, msg: `Postando 0 de ${fila.length}...` };
-  res.json({ ok: true, total: contacts.length, itens: fila.length });
-  const erros = []; let ok = 0;
-  for (const [file, caption, nome] of fila) {
-    try { await wa.postStatus(file, caption, contacts); ok++; }
-    catch (e) { erros.push(`${nome}: ${e.message}`); console.error('Erro ao postar status', nome, e); }
-    statusLog.msg = `Postando ${ok + erros.length} de ${fila.length}...`;
-    await new Promise((r) => setTimeout(r, 2500));
-  }
-  statusLog = { running: false, msg: `${new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}: ${ok} de ${fila.length} postados para ${contacts.length} contatos${erros.length ? '. Erros: ' + erros.join(' | ') : ' ✔'}` };
-  console.log('Status:', statusLog.msg);
-});
+  (async () => {
+    const erros = []; let ok = 0;
+    for (const [file, cap, nome] of fila) {
+      try { await wa.postStatus(file, cap, contacts); ok++; }
+      catch (e) { erros.push(`${nome}: ${e.message}`); console.error('Erro ao postar status', nome, e); }
+      statusLog.msg = `Postando ${ok + erros.length} de ${fila.length}...`;
+      await new Promise((r) => setTimeout(r, 2500));
+    }
+    statusLog = { running: false, msg: `${new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}: ${ok} de ${fila.length} postados para ${contacts.length} contatos${erros.length ? '. Erros: ' + erros.join(' | ') : ' ✔'}` };
+    console.log('Status:', statusLog.msg);
+  })();
+  return { ok: true, total: contacts.length, itens: fila.length };
+}
+api.post('/menu-photo/status', (req, res) => res.json(postarStatus(req.body.caption, req.body.force)));
 api.get('/menu-photo/status', (_req, res) => res.json(statusLog));
 api.get('/status-extras', (_req, res) => res.json({ files: extras(), text: getSettings().status_text || '' }));
 api.post('/status-extras', (req, res) => {
