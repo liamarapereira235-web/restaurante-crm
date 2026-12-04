@@ -155,10 +155,10 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
       <label>Idioma</label><input id="bLang" value="pt_BR">
       <label><input type="checkbox" id="bUseName" style="width:auto"> O modelo tem {{1}} = primeiro nome</label></div>
     <div id="bTxt" style="display:none"><label>Mensagem (use {nome} para o primeiro nome)</label><textarea id="bText" rows="7"></textarea>
-      <button class="sec" style="margin-top:8px" onclick="fillMenu()">🍢 Inserir espetos do dia</button></div>
+      <button class="sec" style="margin-top:8px" onclick="fillMenu()">📋 Inserir cardápio do dia</button></div>
     <label>Foto</label>
     <select id="bImgMode" onchange="$('#bImgOther').style.display=this.value==='other'?'':'none'">
-      <option value="none">Sem foto</option><option value="other">Enviar com uma foto</option></select>
+      <option value="none">Sem foto</option><option value="menu">Foto do cardápio do dia</option><option value="other">Enviar com outra foto</option></select>
     <div id="bImgOther" style="display:none;margin-top:6px"><input type="file" id="bImgFile" accept="image/jpeg,image/png"></div>
     <button style="margin-top:16px;width:100%" onclick="sendBroadcast()">📣 Enviar disparo</button>
     <p class="muted" id="bMetaRule">Para quem não falou nas últimas 24h é obrigatório usar modelo aprovado na Meta. Quem responde "SAIR" deixa de receber.</p>
@@ -403,10 +403,20 @@ async function loadPrinter() {
 
 // Disparos
 function bModeChange() { const t = $('#bMode').value === 'text'; $('#bTxt').style.display = t ? '' : 'none'; $('#bTpl').style.display = t ? 'none' : ''; }
-async function fillMenu() { const { text } = await api('/menu/text'); $('#bText').value = `Oi {nome}! 😋 Cardápio de hoje:\n\n${text}\n\nÉ só responder aqui para pedir!`; }
+async function fillMenu() {
+  const [{ text }, f] = await Promise.all([api('/menu/text'), api('/menu-photo')]);
+  $('#bText').value = `Oi {nome}! 😋 Cardápio de hoje:\n\n${text}\n\nÉ só responder aqui para pedir!`;
+  if (f.today) { $('#bImgMode').value = 'menu'; $('#bImgOther').style.display = 'none'; toast('📋 Cardápio e foto do dia inseridos'); }
+  else toast('📋 Cardápio dos assados inserido (hoje não tem foto)');
+}
 async function sendBroadcast() {
   const body = { mode: $('#bMode').value, text: $('#bText').value, template: $('#bTemplate').value, language: $('#bLang').value, use_name: $('#bUseName').checked };
   if ($('#bImgMode').value === 'other') { try { body.image = await upload($('#bImgFile')); } catch (e) { return toast(e.message, 1); } }
+  if ($('#bImgMode').value === 'menu') {
+    const f = await api('/menu-photo');
+    if (!f.today) return toast('Não tem foto do cardápio de hoje. Coloque em Cardápio do dia.', 1);
+    body.image = f.url.split('/').pop();
+  }
   if (body.mode === 'text' ? !body.text.trim() && !body.image : !body.template.trim()) return toast('Escreva a mensagem primeiro', 1);
   if (!confirm('Enviar para todos os contatos?')) return;
   const r = await api('/broadcast', { method: 'POST', body });
