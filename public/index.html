@@ -143,7 +143,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
     <div id="stList" class="row" style="flex-wrap:wrap;gap:10px"></div>
     <label>Adicionar imagem</label><input type="file" id="stFile" accept="image/jpeg,image/png" onchange="addStatusImg()">
     <label>Texto que vai logo depois do cardápio</label><textarea id="stText" rows="2"></textarea>
-    <div class="row" style="margin-top:8px"><button class="sec" onclick="saveStatusText()">Salvar texto</button><button id="stBtn" class="sec" onclick="postStatus()">📢 Postar de novo</button><button class="ghost" onclick="clearStatus()">🗑️ Apagar status postados</button></div>
+    <div class="row" style="margin-top:8px"><button class="sec" onclick="saveStatusText()">Salvar texto</button><button class="ghost" onclick="clearStatus()">🗑️ Apagar status postados</button></div>
     <p id="stLog" class="muted"></p>
   </div>
   <div class="card"><h3>🍢 Cardápio dos assados</h3><p class="muted" style="margin-top:-6px">Dia sem foto = dia só de assados: a Clara vende só o que estiver ligado aqui. Com foto = dia de marmita.</p>
@@ -406,7 +406,7 @@ async function clearStatus() {
 function watchStatus() {
   const t = setInterval(async () => {
     const l = await api('/menu-photo/status'); $('#stLog').textContent = l.msg;
-    if (!l.running) { clearInterval(t); $('#stBtn').disabled = false; toast(l.msg, /Erros/.test(l.msg)); }
+    if (!l.running) { clearInterval(t); toast(l.msg, /Erros/.test(l.msg)); }
   }, 2000);
 }
 async function delMenuPhoto() { await api('/menu-photo', { method: 'DELETE' }); loadMenuPhoto(); loadStatusExtras(); }
