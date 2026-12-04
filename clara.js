@@ -94,6 +94,9 @@ function hoje() {
   return { dow, texto: `${DIAS[dow]}, ${data}, ${hora}` };
 }
 
+// Antes da hora de início das entregas, os pedidos são encomenda
+const antesDasEntregas = (s) => Number(new Date().toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false })) % 24 < Number(s.delivery_start || 0);
+
 // A foto só vale no dia em que foi colocada (o cardápio muda todo dia)
 const fotoDeHoje = (s) => !!s.menu_photo && s.menu_photo_date === new Date().toLocaleDateString('pt-BR', { timeZone: TZ }) && fs.existsSync(path.join(UPLOAD_DIR, s.menu_photo));
 
@@ -114,6 +117,7 @@ function contexto(s, contact) {
   const taxa = taxaHoje(s);
   return `Agora: ${hoje().texto} (horário de Brasília). Você já sabe a data: nunca pergunte o dia ao cliente.
 Taxa de entrega HOJE: ${taxa ? brl(taxa) : 'GRÁTIS'}.
+${antesDasEntregas(s) ? `AGORA AINDA NÃO SAEM ENTREGAS: as entregas começam às ${s.delivery_start}h. Pedidos feitos agora são ENCOMENDA (anote normalmente com registrar_pedido) e avise o cliente, de forma curta, que o pedido sai a partir das ${s.delivery_start}h.` : `Entregas saindo normalmente agora.`}
 Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Peça o nome junto com o que faltar (uma vez só) e use em nome_cliente. Se o cliente já disse o nome nesta conversa, não pergunte de novo.
 Pedidos JÁ REGISTRADOS no sistema (fonte da verdade; se um pedido não está aqui, ele NÃO foi registrado):
 ${pedidosRegistrados(contact)}`;
@@ -221,6 +225,7 @@ async function runTool(name, input, contact) {
         const prev = db.prepare("SELECT id FROM orders WHERE contact_id = ? AND created_at >= datetime('now', '-12 hours') ORDER BY id DESC LIMIT 1").get(contact.id);
         if (prev) input.observacoes = `PEDIDO CORRIGIDO - SUBSTITUI O #${prev.id}${input.observacoes ? '. ' + input.observacoes : ''}`;
       }
+      if (antesDasEntregas(s)) input.observacoes = `ENCOMENDA - ENTREGAR A PARTIR DAS ${s.delivery_start}H${input.observacoes ? '. ' + input.observacoes : ''}`;
       db.prepare('INSERT INTO orders (contact_id, items, total, address, payment, notes, delivery_fee) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(contact.id, lines.join('\n'), total, input.endereco, input.forma_pagamento, input.observacoes, fee);
       db.prepare(`UPDATE contacts SET stage = 'dados_coletados', name = CASE WHEN ? <> '' THEN ? ELSE name END WHERE id = ?`)

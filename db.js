@@ -85,6 +85,7 @@ const DEFAULT_SETTINGS = {
   delivery_area: '',
   extra_instructions: '',
   ai_global: '1',
+  delivery_start: '11', // hora em que as entregas começam; antes disso é encomenda
   msg_preparando: 'Seu pedido já está sendo preparado! 🍽️',
   msg_saiu_entrega: 'Seu pedido saiu para entrega! 🛵 Logo chega aí.',
   msg_entregue: '',
