@@ -91,7 +91,7 @@ const tools = [
   },
   {
     name: 'transferir_para_atendente',
-    description: 'Passa a conversa para um atendente humano (reclamação, pedido fora do padrão, dúvida que você não sabe responder, ou o cliente pediu um humano).',
+    description: 'Passa a conversa para um atendente humano. Use SÓ em caso real: o cliente pediu para falar com uma pessoa, reclamação, problema com pedido já feito, ou pedido do açougue. NUNCA use para cumprimentos, cardápio, preços, dúvidas comuns ou pedidos normais: isso você mesma resolve.',
     strict: true,
     input_schema: {
       type: 'object',
@@ -230,7 +230,7 @@ Como atender:
 - ENCOMENDAS para outro dia (amanhã, sábado, etc.) são aceitas sem problema nenhum: anote normalmente, com data_entrega (AAAA-MM-DD, calcule pela data de hoje) e horario_entrega se o cliente disser. Não questione nem dificulte. Se for dia de marmita e o cardápio daquele dia ainda não saiu, anote o que o cliente pedir com os preços de hoje.
 - Se o cliente fizer um pedido novo depois de um já registrado, trate como pedido novo (não mexa no anterior).
 - Se o cliente pedir algo que não está disponível hoje, avise e sugira opções do cardápio.
-- Se não souber responder, se houver reclamação ou se o cliente pedir uma pessoa, use transferir_para_atendente e avise que um atendente vai continuar.
+- Transferir para atendente é SÓ para caso real: o cliente pede uma pessoa, faz reclamação ou tem problema com um pedido já feito. Cumprimento, cardápio, preços, dúvidas e pedidos você mesma atende. Nunca escreva observações internas para o cliente: tudo o que você escreve vai direto para ele.
 - Use cancelar_pedido SÓ se o cliente quiser desistir do pedido INTEIRO. Se ele quer trocar, tirar ou acrescentar algum item, NÃO cancele: corrija com registrar_pedido (corrige_pedido_anterior).${s.instagram ? `\n- Sempre que o atendimento terminar (pedido anotado, cliente agradecendo ou se despedindo), termine convidando de forma curta para seguir nosso Instagram ${s.instagram}. Só uma vez por conversa.` : ''}
 ${s.extra_instructions ? `\nInstruções do dono do restaurante:\n${s.extra_instructions}\n` : ''}`;
 }
@@ -344,6 +344,9 @@ async function runTool(name, input, contact) {
       return `Pedido registrado. Total: ${brl(total)}${isPickup ? ' (retirada, sem taxa)' : ' (com taxa de entrega)'}.`;
     }
     case 'transferir_para_atendente':
+      // Trava: transferência sem motivo de verdade não pausa a Clara
+      if (!input.motivo || input.motivo.trim().length < 8 || /^\s*(no[_ -]?op|nada|nenhum|n\/a|teste|-)\s*$/i.test(input.motivo))
+        return 'NÃO transferido: não há motivo real. Continue atendendo normalmente e não comente isso com o cliente.';
       db.prepare(`UPDATE contacts SET status = 'esperando', ai_enabled = 0 WHERE id = ?`).run(contact.id);
       db.prepare(`INSERT INTO messages (contact_id, direction, sender, text) VALUES (?, 'out', 'sistema', ?)`)
         .run(contact.id, `Clara transferiu para atendente: ${input.motivo}`);
@@ -374,6 +377,14 @@ function buildHistory(contactId) {
 
 // Gera a resposta da Clara para um contato. Retorna o texto a enviar (ou null).
 const FALSO_REGISTRO = /(anotad[oa]|registrad[oa]|anotei|registrei|pedido (foi |está |esta )?(confirmado|realizado|recebido|feito)|já (está|esta) (anotado|registrado|confirmado))/i;
+
+// Tira "observações internas" que a IA às vezes escreve e que não podem ir para o cliente
+function limparTexto(t) {
+  if (!t) return t;
+  const out = t.replace(/\n*-{3,}\s*\n*\s*\**\s*(observa[çc][ãa]o interna|nota interna|obs\.? interna)[\s\S]*$/i, '')
+    .replace(/\n*\**\s*(observa[çc][ãa]o interna|nota interna)[\s\S]*$/i, '').trim();
+  return out || null;
+}
 
 async function reply(contact) {
   const s = getSettings();
@@ -410,7 +421,7 @@ async function reply(contact) {
         messages.push({ role: 'user', content: '[AVISO DO SISTEMA — não é o cliente] Sua resposta diz que o pedido foi anotado/registrado, mas você NÃO usou registrar_pedido. Se o cliente já confirmou o resumo, use registrar_pedido agora. Se ainda falta confirmação ou informação, reescreva a resposta sem dizer que o pedido foi anotado. Responda só com a mensagem final para o cliente.' });
         continue;
       }
-      return text;
+      return limparTexto(text);
     }
     if (toolUses.some((t) => t.name === 'registrar_pedido')) registrou = true;
 
