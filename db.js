@@ -91,8 +91,6 @@ const DEFAULT_SETTINGS = {
   weekday_prices: '- Marmita c/1 carne: R$ 22,90\n- Marmita c/2 carnes: R$ 27,90\n- Almoço (buffet livre) c/1 carne: R$ 24,90\n- Almoço (buffet livre) c/2 carnes: R$ 29,90\n- Buffet livre com carne à vontade (segunda a sexta): R$ 38,90\n- Sábado: buffet livre com churrasco: R$ 36,90 por pessoa\n- Buffet por kg: R$ 82,90',
   sunday_prices: '- Marmita c/1 carne: R$ 25,90\n- Marmita c/2 carnes: R$ 30,90\n- Almoço c/1 carne: R$ 27,90\n- Almoço c/2 carnes: R$ 32,90\n- Buffet livre com churrasco: R$ 36,90 por pessoa',
   pause_on_phone: '0',
-  ai_start: '8',
-  ai_end: '14',
   delivery_area: '',
   extra_instructions: '',
   ai_global: '1',
@@ -164,6 +162,9 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_assados_v2'").get()) {
 }
 // Filé com bacon é vendido por unidade (não tem meio espeto)
 db.prepare("UPDATE menu_items SET category = 'Por unidade', description = 'unidade' WHERE name = 'Filé com bacon' AND category = 'Espetos'").run();
+
+// Remove o horário da Clara (ela volta a atender 24h)
+db.prepare("DELETE FROM settings WHERE key IN ('ai_start', 'ai_end')").run();
 
 function getSettings() {
   const out = {};

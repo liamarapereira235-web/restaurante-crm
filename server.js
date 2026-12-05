@@ -49,14 +49,6 @@ async function sendToContact(contact, text, sender) {
 // Espera o cliente terminar de digitar (várias mensagens seguidas) antes de responder
 const timers = new Map();
 const busy = new Set();
-// Horário em que a Clara atende (Configurações). Vazio = 24h
-function claraNoHorario() {
-  const s = getSettings();
-  const ini = String(s.ai_start ?? '').trim(), fim = String(s.ai_end ?? '').trim();
-  if (ini === '' || fim === '') return true;
-  const h = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false })) % 24;
-  return h >= Number(ini) && h < Number(fim);
-}
 function scheduleClara(contactId) {
   clearTimeout(timers.get(contactId));
   timers.set(contactId, setTimeout(() => runClara(contactId), 1500)); // espera 1,5 s para juntar mensagens seguidas
@@ -66,7 +58,6 @@ async function runClara(contactId) {
   if (busy.has(contactId)) return scheduleClara(contactId);
   const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(contactId);
   if (!contact || !contact.ai_enabled || getSettings().ai_global !== '1') return;
-  if (!claraNoHorario()) return; // fora do horário da Clara: não responde (a mensagem fica no painel)
   if (!process.env.ANTHROPIC_API_KEY) {
     addMessage(contactId, 'out', 'sistema', 'Clara desligada: falta colocar ANTHROPIC_API_KEY nas Variables do Railway.');
     return;

@@ -219,8 +219,6 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
   <div class="card"><h3>Restaurante</h3>
     <label>Nome</label><input data-k="restaurant_name"><label>Horário de funcionamento</label><input data-k="hours">
     <label>Cozinha fecha às (hora; depois disso a Clara não manda cardápio e oferece o açougue)</label><input data-k="close_hour" type="number" min="0" max="24" style="width:100px" placeholder="auto">
-    <label>Horário em que a Clara atende (fora disso ela não responde; deixe vazio para 24h)</label>
-    <div class="row"><span>das</span><input data-k="ai_start" type="number" min="0" max="23" style="width:80px"><span>às</span><input data-k="ai_end" type="number" min="1" max="24" style="width:80px"><span>h</span></div>
     <label>Quando alguém responde pelo celular</label><select data-k="pause_on_phone"><option value="0">A Clara continua atendendo (recomendado)</option><option value="1">Pausar a Clara naquela conversa</option></select>
     <label>Entregas começam às (hora; antes disso é encomenda)</label><input data-k="delivery_start" type="number" min="0" max="23" style="width:100px">
     <label>Taxa de entrega por dia (R$, 0 = grátis)</label>
