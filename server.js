@@ -222,6 +222,8 @@ api.post('/conversations/:id/send', async (req, res) => {
   res.json({ ok });
 });
 
+// Clientes esperando uma pessoa (Clara transferiu / pediu atendente)
+api.get('/alerts', (_req, res) => res.json(db.prepare("SELECT id, name, phone FROM contacts WHERE status = 'esperando' AND ai_enabled = 0").all()));
 api.patch('/conversations/:id', async (req, res) => {
   const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(req.params.id);
   if (!contact) return res.sendStatus(404);

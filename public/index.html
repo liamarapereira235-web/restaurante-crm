@@ -304,7 +304,8 @@ async function openConv(id) {
       <div class="row"><div class="av">${ini(c.name)}</div><div><b>${esc(c.name || '+' + c.phone)}</b> <span class="muted">+${esc(c.phone)}</span><br>
       <span class="badge ${c.ai_enabled ? 'on' : 'off'}">${c.ai_enabled ? '🤖 Clara atendendo' : '✋ Clara pausada'}</span></div></div>
       <div class="row" style="flex-wrap:wrap">
-        <button class="sec" onclick="patch({ai_enabled:${c.ai_enabled ? 0 : 1}})">${c.ai_enabled ? '✋ Assumir' : '🤖 Devolver p/ Clara'}</button>
+        ${!c.ai_enabled && c.status !== 'esperando' ? '<button class="sec" disabled>✋ Você está atendendo</button>' : `<button onclick="patch({ai_enabled:0,status:'entrada'})">✋ Assumir atendimento</button>`}
+        <button class="${c.ai_enabled ? 'sec' : ''}" ${c.ai_enabled ? 'disabled' : ''} onclick="patch({ai_enabled:1,status:'entrada'})">🤖 Devolver p/ Clara</button>
         <select style="width:auto" onchange="patch({stage:this.value})">${STAGES.map((s) => `<option value="${s[0]}" ${s[0] === c.stage ? 'selected' : ''}>${s[1]}</option>`).join('')}</select>
         ${c.status !== 'finalizado' ? `<button class="sec" onclick="patch({status:'finalizado'})">✔ Finalizar</button>` : `<button class="sec" onclick="patch({status:'entrada'})">Reabrir</button>`}
       </div></div>
@@ -533,12 +534,38 @@ async function saveSettings() {
   toast('✔ Configurações salvas');
 }
 
+// 🔔 Aviso sonoro quando um cliente pede atendente
+let alertSeen = new Set(), lastBeep = 0;
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [880, 660, 880, 660].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+      const t = ctx.currentTime + i * 0.25; g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.22);
+      o.start(t); o.stop(t + 0.23);
+    });
+  } catch {}
+}
+async function checkAlerts() {
+  const list = await api('/alerts').catch(() => []);
+  if (!Array.isArray(list)) return;
+  const novos = list.filter((c) => !alertSeen.has(c.id));
+  alertSeen = new Set(list.map((c) => c.id));
+  document.title = list.length ? `🔔 (${list.length}) Cliente esperando atendente` : 'CRM do Restaurante';
+  // Toca na hora quando chega um novo e repete a cada 30s enquanto ninguém assumir
+  if (novos.length || (list.length && Date.now() - lastBeep > 30000)) {
+    beep(); lastBeep = Date.now();
+    if (novos.length) toast(`🔔 ${novos.map((c) => c.name || '+' + c.phone).join(', ')} quer falar com um atendente`, 1);
+  }
+}
 async function init() {
   const m = await api('/meta'); STAGES = m.stages;
   const s = await api('/settings'); $('#brand').textContent = s.restaurant_name;
   $('#login').style.display = 'none'; route(); loadConvs();
   setInterval(loadPrinter, 5000); loadPrinter();
   setInterval(loadWa, 3000); loadWa();
+  setInterval(checkAlerts, 4000); checkAlerts();
   setInterval(() => {
     if ($('#p-conversas').classList.contains('on')) { loadConvs(); if (cur) openConv(cur); }
     if ($('#p-pipeline').classList.contains('on')) loadKanban();
