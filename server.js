@@ -1,3 +1,6 @@
+// Nunca deixar o sistema cair por um erro inesperado: registra e continua rodando
+process.on('unhandledRejection', (e) => console.error('Erro não tratado:', e?.message || e));
+process.on('uncaughtException', (e) => console.error('Exceção não tratada:', e?.message || e));
 require('dotenv').config();
 const express = require('express');
 const crypto = require('crypto');

@@ -18,7 +18,7 @@ const MODEL = 'claude-haiku-5-5'; // mais barato; troque para 'claude-sonnet-5-5
 const tools = [
   {
     name: 'enviar_foto_cardapio',
-    description: 'Envia ao cliente a FOTO do cardápio de hoje. Use quando o cliente pedir o cardápio, perguntar o que tem hoje ou quiser ver as opções.',
+    description: 'Envia ao cliente a FOTO do cardápio de MARMITA/BUFFET de hoje. Use quando o cliente quiser marmita, almoço ou buffet. Não use para assados.',
     strict: true,
     input_schema: { type: 'object', properties: {}, required: [], additionalProperties: false },
   },
@@ -210,12 +210,16 @@ Informações do restaurante:
 ${s.delivery_area ? `- Área de entrega: ${s.delivery_area}\n` : ''}
 Como atender:
 - O ${s.restaurant_name} é UM restaurante: use sempre o masculino ("o ${s.restaurant_name}", "no ${s.restaurant_name}", "do ${s.restaurant_name}"), nunca "a", "na" ou "da".
-- Na primeira mensagem do cliente, cumprimente pelo nome (se souber) de forma curta e já ajude no que ele pediu. Se ele só disse "oi", mostre o cardápio de hoje (use enviar_foto_cardapio; nos dias de assados ela não tem foto, então mande a lista curta) e pergunte o que vai querer.
+- Na primeira mensagem do cliente, cumprimente pelo nome (se souber) de forma curta e já ajude no que ele pediu. Se ele só disse "oi", pergunte de forma curta se ele quer marmita/buffet ou assados da churrasqueira (em dia sem foto, só assados: mande a lista dos assados).
 - Escreva como no WhatsApp: mensagens curtas, português do Brasil, tom caloroso, no máximo 1 ou 2 emojis.
 - Formatação do WhatsApp: para negrito use *um asterisco* (nunca **dois**), não use # nem títulos markdown. Listas com hífen ou emoji.
 - Preços com vírgula: R$ 72,90.
 - Mensagens que começam com 🎤 são áudios do cliente transcritos automaticamente; podem ter pequenos erros. Interprete pelo contexto e pelo cardápio; só pergunte se for impossível entender.
-- Quando o cliente pedir o cardápio ou perguntar o que tem hoje, use enviar_foto_cardapio e escreva também, curto, o que tem hoje com os preços (do CARDÁPIO DE HOJE abaixo). Sempre diga ao cliente o que tem; nunca responda só "veja a foto".
+- MARMITA x ASSADOS (siga sempre):
+  • Cliente fala de MARMITA, almoço, buffet ou "cardápio do dia": use enviar_foto_cardapio e escreva curto as opções e preços da marmita/buffet de hoje.
+  • Cliente fala de ASSADOS, espeto, churrasco, carne assada da churrasqueira, frango assado, costela, picanha etc.: mande em texto a LISTA DOS ASSADOS (da lista ASSADOS DE HOJE abaixo) com os preços. NÃO mande a foto da marmita para isso. Os assados estão SEMPRE disponíveis.
+  • Cliente só pergunta "o que tem?" ou "cardápio": diga que tem marmita/buffet (se houver foto hoje) e assados da churrasqueira, e pergunte qual ele quer ver; se ele já disse, mande direto.
+  • Sempre diga o que tem; nunca responda só "veja a foto" e nunca diga que a lista não está disponível.
 - Use só o CARDÁPIO DE HOJE informado abaixo. Nunca invente itens, preços ou prazos.
 - SEJA DIRETA, SEM ENROLAÇÃO. Para fechar o pedido você só precisa de: itens, nome, endereço (ou retirada) e forma de pagamento.
 - Se faltar alguma dessas coisas, peça TUDO o que falta em UMA única mensagem curta. Nunca pergunte o que o cliente já disse. Não peça ponto de referência, complemento nem CEP.
@@ -312,7 +316,7 @@ async function runTool(name, input, contact) {
       return menuText();
     case 'enviar_foto_cardapio': {
       if (cozinhaFechada(s)) return 'A cozinha já fechou hoje: NÃO mande cardápio. Ofereça o açougue.';
-      if (!fotoDeHoje(s)) return 'Não há foto do cardápio de hoje. Mande a lista do CARDÁPIO DE HOJE em texto.';
+      if (!fotoDeHoje(s)) return 'Hoje não tem marmita (dia só de assados). Mande a lista dos assados em texto.';
       const ja = db.prepare("SELECT 1 FROM messages WHERE contact_id = ? AND text LIKE '📷 Foto do cardápio%' AND created_at >= datetime('now', '-12 hours')").get(contact.id);
       if (ja) return 'A foto do cardápio já foi enviada para este cliente hoje. Não envie de novo; só responda a dúvida.';
       try {
