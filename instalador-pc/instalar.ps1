@@ -50,12 +50,13 @@ Pop-Location
 # 3) Chaves
 Passo '3/6 Configurando as chaves'
 $envFile = Join-Path $Dest '.env'
-if (Test-Path $envFile) {
+$senha = ''
+if (Test-Path $envFile) { $senha = ((Get-Content $envFile | Where-Object { $_ -like 'ADMIN_PASSWORD=*' }) -replace '^ADMIN_PASSWORD=', '') }
+if ((Test-Path $envFile) -and $senha) {
   Write-Host 'Configuracao ja existe, mantendo as chaves.'
-  $senha = ((Get-Content $envFile | Where-Object { $_ -like 'ADMIN_PASSWORD=*' }) -replace '^ADMIN_PASSWORD=', '')
 } else {
   Write-Host 'Copie os valores do Railway: projeto > servico > aba Variables.'
-  $senha = Read-Host 'Senha do painel (ADMIN_PASSWORD)'
+  do { $senha = (Read-Host 'Senha do painel (ADMIN_PASSWORD) - obrigatoria').Trim() } while (-not $senha)
   $claude = Read-Host 'Chave da IA (ANTHROPIC_API_KEY)'
   $groq = Read-Host 'Chave do audio (GROQ_API_KEY) - se nao tiver, aperte Enter'
   $segredo = -join ((48..57) + (97..122) | Get-Random -Count 40 | ForEach-Object { [char]$_ })
@@ -69,7 +70,9 @@ if (Test-Path $envFile) {
 # 4) Traz os dados do Railway
 Passo '4/6 Trazendo pedidos, conversas e configuracoes do Railway'
 $dbLocal = Join-Path $Dados 'data.db'
-if (Test-Path $dbLocal) { Write-Host 'Os dados ja estao neste computador.' } else {
+$okFile = Join-Path $Dados 'copiado-do-railway.ok'
+if (Test-Path $okFile) { Write-Host 'Os dados ja estao neste computador.' } else {
+  Remove-Item "$dbLocal*" -Force -ErrorAction SilentlyContinue
   $base = Read-Host 'Endereco do painel atual (Enter = https://restaurante-crm-production.up.railway.app)'
   if (-not $base) { $base = 'https://restaurante-crm-production.up.railway.app' }
   $base = $base.TrimEnd('/')
@@ -81,6 +84,7 @@ if (Test-Path $dbLocal) { Write-Host 'Os dados ja estao neste computador.' } els
       Invoke-WebRequest -Uri "$base/uploads/$f" -OutFile (Join-Path $up $f) -UseBasicParsing
     }
     Invoke-RestMethod -Method Post -Uri "$base/api/migrate/finish" -WebSession $s -ContentType 'application/json' -Body '{}' | Out-Null
+    Set-Content $okFile 'ok'
     Write-Host 'Dados copiados. A Clara do Railway foi desligada para nao responder em dobro.' -ForegroundColor Green
   } catch {
     Write-Host "Nao consegui copiar do Railway ($($_.Exception.Message)). O sistema comeca do zero, com o cardapio padrao." -ForegroundColor Red
