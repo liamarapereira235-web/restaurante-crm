@@ -75,7 +75,7 @@ async function runClara(contactId) {
   } catch (e) {
     console.error('Erro na Clara:', e.message);
     addMessage(contactId, 'out', 'sistema', `Erro da IA: ${e.message}`);
-    db.prepare(`UPDATE contacts SET status = 'esperando', ai_enabled = 0 WHERE id = ?`).run(contactId);
+    db.prepare(`UPDATE contacts SET status = 'esperando', ai_enabled = 0, alert_at = datetime('now') WHERE id = ?`).run(contactId);
     await sendToContact(contact, 'Só um instante, já vou te atender! 😊', 'clara');
   } finally {
     busy.delete(contactId);
@@ -223,11 +223,13 @@ api.post('/conversations/:id/send', async (req, res) => {
 });
 
 // Clientes esperando uma pessoa (Clara transferiu / pediu atendente)
-api.get('/alerts', (_req, res) => res.json(db.prepare("SELECT id, name, phone FROM contacts WHERE status = 'esperando' AND ai_enabled = 0").all()));
+// Só toca para quem pediu nos últimos 20 min e ainda não foi respondido por ninguém
+api.get('/alerts', (_req, res) => res.json(db.prepare("SELECT id, name, phone FROM contacts WHERE alert_at IS NOT NULL AND alert_at >= datetime('now', '-20 minutes') AND ai_enabled = 0 AND last_message_at IS NOT NULL").all()));
 api.patch('/conversations/:id', async (req, res) => {
   const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(req.params.id);
   if (!contact) return res.sendStatus(404);
   const { status, ai_enabled, stage, name } = req.body;
+  db.prepare('UPDATE contacts SET alert_at = NULL WHERE id = ?').run(contact.id); // qualquer ação na conversa para o alarme
   if (status) db.prepare('UPDATE contacts SET status = ? WHERE id = ?').run(status, contact.id);
   if (ai_enabled !== undefined) db.prepare('UPDATE contacts SET ai_enabled = ? WHERE id = ?').run(ai_enabled ? 1 : 0, contact.id);
   if (name !== undefined) db.prepare('UPDATE contacts SET name = ? WHERE id = ?').run(name, contact.id);
@@ -251,7 +253,7 @@ api.post('/simulate', (req, res) => {
 // Limpar conversas (todo dia às 4h de Brasília e pelo botão). Contatos e pedidos ficam guardados.
 function limparMensagens() {
   db.exec(`DELETE FROM messages;
-    UPDATE contacts SET last_message_at = NULL, unread = 0, status = 'entrada', stage = 'em_atendimento', ai_enabled = 1;`);
+    UPDATE contacts SET last_message_at = NULL, unread = 0, status = 'entrada', stage = 'em_atendimento', ai_enabled = 1, alert_at = NULL;`);
   console.log('Conversas limpas');
 }
 api.post('/clear-messages', (_req, res) => { limparMensagens(); res.json({ ok: true }); });

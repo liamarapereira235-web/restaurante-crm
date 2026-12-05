@@ -347,7 +347,7 @@ async function runTool(name, input, contact) {
       // Trava: transferência sem motivo de verdade não pausa a Clara
       if (!input.motivo || input.motivo.trim().length < 8 || /^\s*(no[_ -]?op|nada|nenhum|n\/a|teste|-)\s*$/i.test(input.motivo))
         return 'NÃO transferido: não há motivo real. Continue atendendo normalmente e não comente isso com o cliente.';
-      db.prepare(`UPDATE contacts SET status = 'esperando', ai_enabled = 0 WHERE id = ?`).run(contact.id);
+      db.prepare(`UPDATE contacts SET status = 'esperando', ai_enabled = 0, alert_at = datetime('now') WHERE id = ?`).run(contact.id);
       db.prepare(`INSERT INTO messages (contact_id, direction, sender, text) VALUES (?, 'out', 'sistema', ?)`)
         .run(contact.id, `Clara transferiu para atendente: ${input.motivo}`);
       return 'Conversa transferida. Avise o cliente que um atendente vai continuar.';

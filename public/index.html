@@ -285,7 +285,7 @@ async function loadConvs() {
   if (sig === listSig) return; listSig = sig;
   $('#items').innerHTML = list.map((c) => `<div class="item ${cur === c.id ? 'on' : ''}" onclick="openConv(${c.id})">
     <div class="av">${ini(c.name)}</div>
-    <div class="tx"><b>${c.status === 'esperando' && !c.ai_enabled ? '🔔 ' : ''}${esc(c.name || '+' + c.phone)}</b><span class="muted">${esc(c.last_text || '')}</span></div>
+    <div class="tx"><b>${c.alert_at && !c.ai_enabled ? '🔔 ' : ''}${esc(c.name || '+' + c.phone)}</b><span class="muted">${esc(c.last_text || '')}</span></div>
     <div style="text-align:right;flex-shrink:0"><span class="muted" style="font-size:11px">${when(c.last_message_at)}</span><br>${c.unread ? `<span class="unread">${c.unread}</span>` : ''}</div></div>`).join('') || '<p class="muted" style="text-align:center;margin-top:30px">Nenhuma conversa.</p>';
 }
 let lastSig = '', lastId = 0;

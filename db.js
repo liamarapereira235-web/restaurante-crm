@@ -71,7 +71,8 @@ try { db.exec('ALTER TABLE orders ADD COLUMN printed INTEGER DEFAULT 0'); db.exe
 try { db.exec('ALTER TABLE orders ADD COLUMN delivery_fee REAL DEFAULT 0'); } catch {}
 try { db.exec('ALTER TABLE broadcasts ADD COLUMN image TEXT'); } catch {}
 try { db.exec('ALTER TABLE contacts ADD COLUMN jid TEXT'); } catch {}
-try { db.exec('ALTER TABLE menu_items ADD COLUMN half_price REAL'); } catch {} // preço do meio espeto
+try { db.exec('ALTER TABLE menu_items ADD COLUMN half_price REAL'); } catch {}
+try { db.exec('ALTER TABLE contacts ADD COLUMN alert_at TEXT'); } catch {} // hora em que o cliente passou a esperar uma pessoa // preço do meio espeto
 try { db.exec('ALTER TABLE orders ADD COLUMN vias_ok INTEGER DEFAULT 0'); } catch {} // 1 = via restaurante, 2 = via motoboy
 
 const DEFAULT_SETTINGS = {
@@ -177,6 +178,7 @@ function upsertContact(phone, name, jid) {
 function addMessage(contactId, direction, sender, text, waId = null) {
   db.prepare('INSERT INTO messages (contact_id, direction, sender, text, wa_id) VALUES (?, ?, ?, ?, ?)')
     .run(contactId, direction, sender, text, waId);
+  if (sender === 'atendente') db.prepare('UPDATE contacts SET alert_at = NULL WHERE id = ?').run(contactId); // alguém respondeu: para o alarme
   if (direction === 'in') {
     db.prepare(`UPDATE contacts SET last_message_at = datetime('now'), last_inbound_at = datetime('now'),
       unread = unread + 1, status = CASE WHEN status = 'finalizado' THEN 'entrada' ELSE status END WHERE id = ?`).run(contactId);
