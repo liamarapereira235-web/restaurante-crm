@@ -132,7 +132,11 @@ const horaFecha = (s) => {
   const m = [...String(s.hours || '').matchAll(/(\d{1,2})\s*h/gi)].pop(); // ex: "das 11h às 15h" -> 15
   return m ? Number(m[1]) : null;
 };
-const cozinhaFechada = (s) => horaFecha(s) != null && horaAgora() >= horaFecha(s);
+// De manhã (antes do início das entregas) NUNCA está fechada: é horário de encomenda
+const cozinhaFechada = (s) => {
+  const f = horaFecha(s), ini = Number(s.delivery_start || 11), h = horaAgora();
+  return f != null && !isNaN(f) && f > ini && h >= f && h >= ini;
+};
 const antesDasEntregas = (s) => Number(new Date().toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false })) % 24 < Number(s.delivery_start || 0);
 
 // A foto só vale no dia em que foi colocada (o cardápio muda todo dia)
