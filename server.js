@@ -209,6 +209,7 @@ api.get('/migrate/db', (_req, res) => {
   db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
   res.download(tmp, 'data.db', () => fs.rmSync(tmp, { force: true }));
 });
+api.get('/instalador.zip', (_req, res) => res.download(path.join(__dirname, 'instalador-clara-pc.zip')));
 api.get('/migrate/files', (_req, res) => res.json(fs.readdirSync(UPLOAD_DIR).filter((f) => fs.statSync(path.join(UPLOAD_DIR, f)).isFile())));
 api.post('/migrate/finish', async (_req, res) => {
   db.prepare("UPDATE settings SET value = '0' WHERE key = 'ai_global'").run();
