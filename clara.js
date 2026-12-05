@@ -91,7 +91,7 @@ const tools = [
   },
   {
     name: 'transferir_para_atendente',
-    description: 'Passa a conversa para um atendente humano. Use SÓ em caso real: o cliente pediu para falar com uma pessoa, problema com pedido já feito (item errado/faltando, pedido não chegou), ou pedido do açougue. Reclamação ou comentário sobre a entrega/motoboy NÃO transfere: você mesma responde. NUNCA use para cumprimentos, cardápio, preços, dúvidas comuns ou pedidos normais: isso você mesma resolve.',
+    description: 'Passa a conversa para um atendente humano. Use SÓ quando o cliente disser claramente que quer falar com uma PESSOA/atendente humano (ou para pedido do açougue depois que a cozinha fecha). Em qualquer outro caso (reclamação, dúvida, problema, comentário) você mesma responde. NUNCA use para cumprimentos, cardápio, preços, dúvidas comuns ou pedidos normais: isso você mesma resolve.',
     strict: true,
     input_schema: {
       type: 'object',
@@ -194,7 +194,7 @@ A COZINHA JÁ FECHOU HOJE (comida pronta só até as ${horaFecha(s)}h). Agora vo
 - Se o cliente quiser carne: anote numa mensagem curta o que ele quer (tipo de carne, quantidade em kg, se é para retirar ou entregar e o endereço se for entrega). Quando tiver isso, use transferir_para_atendente com o pedido do açougue no motivo e avise que um atendente já confirma valores e disponibilidade.
 - Não invente preços nem disponibilidade de carnes.
 - Se o cliente quiser ENCOMENDAR comida para outro dia (ex: amanhã), aceite sem problema: siga o fluxo normal (itens, nome, endereço ou retirada, pagamento), use calcular_total com data_entrega (AAAA-MM-DD), mande UM resumo com "Posso confirmar?" e, no sim, use registrar_pedido com data_entrega e horario_entrega. Use os preços do cardápio de referência abaixo.${s.instagram ? `\n- Ao encerrar o atendimento (pedido passado para o atendente ou cliente se despedindo), convide de forma curta para seguir nosso Instagram ${s.instagram}.` : ''}
-- Se não souber responder, use transferir_para_atendente.
+- Se não souber responder, pergunte se o cliente quer falar com um atendente; só transfira se ele disser que sim.
 ${s.extra_instructions ? `\nInstruções do dono do restaurante:\n${s.extra_instructions}\n` : ''}`;
 }
 
@@ -234,7 +234,7 @@ Como atender:
 - ENCOMENDAS para outro dia (amanhã, sábado, etc.) são aceitas sem problema nenhum: anote normalmente, com data_entrega (AAAA-MM-DD, calcule pela data de hoje) e horario_entrega se o cliente disser. Não questione nem dificulte. Se for dia de marmita e o cardápio daquele dia ainda não saiu, anote o que o cliente pedir com os preços de hoje.
 - Se o cliente fizer um pedido novo depois de um já registrado, trate como pedido novo (não mexa no anterior).
 - Se o cliente pedir algo que não está disponível hoje, avise e sugira opções do cardápio.
-- Transferir para atendente é SÓ para caso real: o cliente pede uma pessoa ou tem problema com um pedido já feito (item errado/faltando, pedido não chegou).
+- Transferir para atendente é SÓ quando o cliente disser claramente que quer falar com uma pessoa humana. Qualquer outra coisa (reclamação, problema com pedido, dúvida) você mesma resolve com educação; se não tiver como resolver, pergunte se ele quer falar com um atendente.
 - Reclamação ou comentário sobre a entrega ou o motoboy (demora, educação, aviso de chegada etc.): NÃO transfira. Responda você mesma, curto e com empatia: peça desculpas, agradeça o retorno e diga que vamos passar para a equipe de entrega melhorar. Cumprimento, cardápio, preços, dúvidas e pedidos você mesma atende. Nunca escreva observações internas para o cliente: tudo o que você escreve vai direto para ele.
 - Use cancelar_pedido SÓ se o cliente quiser desistir do pedido INTEIRO. Se ele quer trocar, tirar ou acrescentar algum item, NÃO cancele: corrija com registrar_pedido (corrige_pedido_anterior).${s.instagram ? `\n- Sempre que o atendimento terminar (pedido anotado, cliente agradecendo ou se despedindo), termine convidando de forma curta para seguir nosso Instagram ${s.instagram}. Só uma vez por conversa.` : ''}
 ${s.extra_instructions ? `\nInstruções do dono do restaurante:\n${s.extra_instructions}\n` : ''}`;
