@@ -71,6 +71,7 @@ async function runClara(contactId) {
       text = await clara.reply(contact);
     }
     if (text) await sendToContact(contact, text, 'clara');
+    if (db.prepare('SELECT stage FROM contacts WHERE id = ?').get(contactId)?.stage === 'cancelamento') apagarCancelado(contactId);
   } catch (e) {
     console.error('Erro na Clara:', e.message);
     addMessage(contactId, 'out', 'sistema', `Erro da IA: ${e.message}`);
@@ -79,6 +80,16 @@ async function runClara(contactId) {
   } finally {
     busy.delete(contactId);
   }
+}
+
+// Cliente cancelou: apaga a conversa e o pedido do painel
+function apagarCancelado(contactId) {
+  const ped = db.prepare("SELECT id, printed, vias_ok FROM orders WHERE contact_id = ? AND created_at >= datetime('now', '-18 hours') ORDER BY id DESC LIMIT 1").get(contactId);
+  if (ped) db.prepare('DELETE FROM orders WHERE id = ?').run(ped.id);
+  db.prepare('DELETE FROM messages WHERE contact_id = ?').run(contactId);
+  db.prepare("UPDATE contacts SET stage = 'em_atendimento', status = 'entrada', unread = 0, last_message_at = NULL, ai_enabled = 1 WHERE id = ?").run(contactId);
+  // Se o pedido já tinha sido impresso, deixa um aviso para a cozinha não fazer
+  if (ped && (ped.printed || ped.vias_ok)) addMessage(contactId, 'out', 'sistema', `❌ O cliente CANCELOU o pedido #${ped.id}, que já tinha sido impresso. Avise a cozinha!`);
 }
 
 function handleInbound(phone, name, text, waId, jid) {

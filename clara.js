@@ -102,7 +102,7 @@ const tools = [
   },
   {
     name: 'cancelar_pedido',
-    description: 'Marca que o cliente deseja cancelar o pedido. Um atendente vai confirmar o cancelamento.',
+    description: 'Cancela o pedido do cliente (só depois que ele disser claramente que quer cancelar). A conversa é apagada do painel depois da sua resposta.',
     strict: true,
     input_schema: {
       type: 'object',
@@ -231,7 +231,7 @@ Como atender:
 - Se o cliente fizer um pedido novo depois de um já registrado, trate como pedido novo (não mexa no anterior).
 - Se o cliente pedir algo que não está disponível hoje, avise e sugira opções do cardápio.
 - Se não souber responder, se houver reclamação ou se o cliente pedir uma pessoa, use transferir_para_atendente e avise que um atendente vai continuar.
-- Se o cliente quiser cancelar, use cancelar_pedido.${s.instagram ? `\n- Sempre que o atendimento terminar (pedido anotado, cliente agradecendo ou se despedindo), termine convidando de forma curta para seguir nosso Instagram ${s.instagram}. Só uma vez por conversa.` : ''}
+- Se o cliente disser que quer cancelar o pedido, use cancelar_pedido (sem pedir confirmação de novo).${s.instagram ? `\n- Sempre que o atendimento terminar (pedido anotado, cliente agradecendo ou se despedindo), termine convidando de forma curta para seguir nosso Instagram ${s.instagram}. Só uma vez por conversa.` : ''}
 ${s.extra_instructions ? `\nInstruções do dono do restaurante:\n${s.extra_instructions}\n` : ''}`;
 }
 
@@ -350,10 +350,8 @@ async function runTool(name, input, contact) {
         .run(contact.id, `Clara transferiu para atendente: ${input.motivo}`);
       return 'Conversa transferida. Avise o cliente que um atendente vai continuar.';
     case 'cancelar_pedido':
-      db.prepare(`UPDATE contacts SET stage = 'cancelamento', status = 'esperando' WHERE id = ?`).run(contact.id);
-      db.prepare(`INSERT INTO messages (contact_id, direction, sender, text) VALUES (?, 'out', 'sistema', ?)`)
-        .run(contact.id, `Cliente quer cancelar: ${input.motivo}`);
-      return 'Pedido marcado para cancelamento. Avise que a equipe vai confirmar.';
+      db.prepare(`UPDATE contacts SET stage = 'cancelamento' WHERE id = ?`).run(contact.id);
+      return 'Pedido cancelado. Confirme ao cliente em UMA frase curta e gentil que o pedido foi cancelado.';
     default:
       return `Ferramenta desconhecida: ${name}`;
   }
