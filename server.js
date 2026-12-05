@@ -202,8 +202,8 @@ api.post('/whatsapp/logout', async (_req, res) => { await wa.logout(); res.json(
 api.get('/conversations', (req, res) => {
   const q = `%${req.query.q || ''}%`;
   res.json(db.prepare(`SELECT c.*, (SELECT text FROM messages WHERE contact_id = c.id ORDER BY id DESC LIMIT 1) AS last_text
-    FROM contacts c WHERE c.status = ? AND (c.name LIKE ? OR c.phone LIKE ?) AND c.last_message_at IS NOT NULL
-    ORDER BY c.last_message_at DESC`).all(req.query.status || 'entrada', q, q));
+    FROM contacts c WHERE (c.status = ? OR (? = 'entrada' AND c.status = 'esperando')) AND (c.name LIKE ? OR c.phone LIKE ?) AND c.last_message_at IS NOT NULL
+    ORDER BY c.last_message_at DESC`).all(req.query.status || 'entrada', req.query.status || 'entrada', q, q));
 });
 
 api.get('/conversations/:id', (req, res) => {
