@@ -266,8 +266,11 @@ Os itens sem preço são o que vai dentro da marmita/buffet; "c/1 carne" ou "c/2
 function menuText() {
   const s = getSettings();
   if (fotoDeHoje(s) && s.menu_photo_text?.trim()) {
-    return `CARDÁPIO DE HOJE (lido da foto do dia; só isto está disponível hoje):\n${s.menu_photo_text.trim()}\n\nNo registrar_pedido use os preços deste cardápio.`;
+    return `MARMITA/BUFFET DE HOJE (lido da foto do dia):\n${s.menu_photo_text.trim()}\n\nASSADOS DE HOJE (também disponíveis, com estes preços):\n${assadosText()}`;
   }
+  return assadosText();
+}
+function assadosText() {
   const items = db.prepare('SELECT * FROM menu_items WHERE available = 1 ORDER BY (SELECT MIN(id) FROM menu_items m2 WHERE m2.category = menu_items.category), id').all();
   if (!items.length) return 'Nenhum item disponível hoje. Avise o cliente que no momento não há itens disponíveis.';
   let cat = null, out = '';
