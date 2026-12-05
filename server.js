@@ -507,7 +507,7 @@ app.listen(port, () => {
     const automatica = ult && ult.seg < 30;
     addMessage(contact.id, 'out', automatica ? 'sistema' : 'atendente', automatica ? `[resposta automática do celular] ${m.text}` : m.text, m.id);
     if (automatica) return console.warn('Resposta automática do WhatsApp Business detectada — desligue-a no celular');
-    if (contact.ai_enabled) {
+    if (contact.ai_enabled && getSettings().pause_on_phone === '1') {
       db.prepare('UPDATE contacts SET ai_enabled = 0 WHERE id = ?').run(contact.id);
       addMessage(contact.id, 'out', 'sistema', 'Resposta enviada pelo celular: Clara pausada nesta conversa.');
     }

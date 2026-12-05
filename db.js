@@ -89,6 +89,7 @@ const DEFAULT_SETTINGS = {
   status_text: 'Já estamos aceitando encomendas! 📲 Faça a sua pelo WhatsApp.',
   weekday_prices: '- Marmita c/1 carne: R$ 22,90\n- Marmita c/2 carnes: R$ 27,90\n- Almoço (buffet livre) c/1 carne: R$ 24,90\n- Almoço (buffet livre) c/2 carnes: R$ 29,90\n- Buffet livre com carne à vontade (segunda a sexta): R$ 38,90\n- Sábado: buffet livre com churrasco: R$ 36,90 por pessoa\n- Buffet por kg: R$ 82,90',
   sunday_prices: '- Marmita c/1 carne: R$ 25,90\n- Marmita c/2 carnes: R$ 30,90\n- Almoço c/1 carne: R$ 27,90\n- Almoço c/2 carnes: R$ 32,90\n- Buffet livre com churrasco: R$ 36,90 por pessoa',
+  pause_on_phone: '0',
   delivery_area: '',
   extra_instructions: '',
   ai_global: '1',

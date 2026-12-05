@@ -163,7 +163,7 @@ Taxa de entrega HOJE: ${taxa ? brl(taxa) : 'GRÁTIS'}.
 ${cozinhaFechada(s) ? `A COZINHA JÁ FECHOU HOJE (os pedidos de comida vão até as ${horaFecha(s)}h). NÃO mande cardápio nem foto do cardápio e não anote comida para HOJE (encomenda para outro dia pode). Responda que estamos atendendo sim, mas a cozinha já encerrou por hoje, e pergunte se o cliente quer alguma coisa do AÇOUGUE (carnes). Se ele quiser, anote de forma curta o que ele quer (carne, quantidade em kg, se é para retirar ou entregar) e use transferir_para_atendente com o pedido do açougue no motivo, avisando que um atendente já confirma valores e disponibilidade. Não invente preços de carne do açougue.` : antesDasEntregas(s) ? `AGORA AINDA NÃO SAEM ENTREGAS: as entregas começam às ${s.delivery_start}h. Pedidos feitos agora são ENCOMENDA (anote normalmente com registrar_pedido) e avise o cliente, de forma curta, que o pedido sai a partir das ${s.delivery_start}h.` : `Entregas saindo normalmente agora.`}
 Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Peça o nome junto com o que faltar (uma vez só) e use em nome_cliente. Se o cliente já disse o nome nesta conversa, não pergunte de novo.
 ${cozinhaFechada(s) ? '' : fotoDeHoje(s) && s.menu_photo_text?.trim()
-    ? 'HOJE É DIA DE MARMITA/BUFFET: venda só o que está no cardápio da foto abaixo. Os acompanhamentos já vêm na marmita. Em "c/1 carne" ou "c/2 carnes" o cliente escolhe a(s) carne(s) da lista CARNES PARA ESCOLHER: se ele não disse, pergunte junto com o que faltar e anote as carnes na observacao do item (ex: "carnes: bife e galeto").'
+    ? 'HOJE É DIA DE MARMITA/BUFFET E TAMBÉM TEM ASSADOS: venda as marmitas/buffet do cardápio da foto abaixo E os assados ligados na lista CARDÁPIO DE HOJE (espetos, combos, acompanhamentos), com os preços da lista. Os acompanhamentos da foto já vêm na marmita. Em "c/1 carne" ou "c/2 carnes" o cliente escolhe a(s) carne(s) da lista CARNES PARA ESCOLHER: se ele não disse, pergunte junto com o que faltar e anote as carnes na observacao do item (ex: "carnes: bife e galeto").'
     : 'HOJE É DIA SÓ DE ASSADOS (espetos, combos e acompanhamentos da lista abaixo). NÃO tem marmita nem buffet hoje: se o cliente pedir, avise de forma simpática e ofereça os assados.'}
 ${precosMarmita(s)}${cozinhaFechada(s) ? `CARDÁPIO DE REFERÊNCIA (só para ENCOMENDAS de outro dia; hoje a cozinha já fechou):\n${menuText()}` : `CARDÁPIO DE HOJE (já atualizado; não precisa usar consultar_cardapio):\n${menuText()}`}
 
@@ -283,15 +283,14 @@ function menuText() {
 // Calcula itens, taxa e total (o mesmo cálculo no resumo e no registro, para o valor nunca mudar)
 function calcular(input, s) {
   const menu = db.prepare('SELECT name, price, category FROM menu_items WHERE available = 1').all();
-  const fotoAtiva = fotoDeHoje(s) && !!s.menu_photo_text?.trim(); // cardápio de hoje vem da foto: vale o preço lido dela
   const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(espeto|espetos)( de)? /, '').trim();
   let total = 0;
   const lines = input.itens.map((it) => {
     // "Meio espeto de X" = metade do preço do espeto inteiro X
-    const inteiro = fotoAtiva ? null : menu.find((x) => norm(x.name) === norm(it.nome));
+    const inteiro = menu.find((x) => norm(x.name) === norm(it.nome));
     const meio = inteiro ? null : /^(1\/2|½|meio)( espeto)?( de)? /i.exec(it.nome.trim());
     const base = meio ? it.nome.trim().slice(meio[0].length) : it.nome;
-    const m = inteiro || (fotoAtiva ? null : menu.find((x) => norm(x.name) === norm(base)));
+    const m = inteiro || menu.find((x) => norm(x.name) === norm(base));
     const unit = m ? (meio && m.category === 'Espetos' ? m.price / 2 : m.price) : Number(it.preco_unitario) || 0;
     const sub = unit * it.quantidade;
     total += sub;
