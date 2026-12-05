@@ -116,7 +116,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
     <div class="tabs" id="convTabs"><div data-s="entrada" class="on">Entrada</div><div data-s="esperando">Esperando</div><div data-s="finalizado">Finalizado</div></div>
     <div id="items"></div>
     <button class="sec" style="margin-top:8px;font-size:12.5px" onclick="clearMsgs()">🧹 Limpar todas as conversas</button>
-    <details><summary>🧪 Testar a Clara</summary>
+    <details><summary>🧪 Testar a Anni</summary>
       <input id="simPhone" placeholder="Telefone ex: 5511999999999"><input id="simName" placeholder="Nome">
       <div class="row" style="margin-top:6px"><input id="simText" placeholder="Mensagem do cliente" style="margin:0"><button onclick="simulate()">Enviar</button></div>
     </details>
@@ -132,9 +132,9 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
       <div id="mpPrev" style="width:180px;min-height:120px;border-radius:12px;background:#f4efea;display:grid;place-items:center;overflow:hidden" class="muted">Sem foto</div>
       <div style="flex:1;min-width:220px"><p id="mpStatus" style="margin-top:0"></p>
         <input type="file" id="mpFile" accept="image/jpeg,image/png" onchange="sendMenuPhoto()">
-        <p class="muted">A foto vale só para o dia em que foi colocada. A Clara lê a foto e fala para o cliente o que tem hoje.</p>
-        <label>O que a Clara leu da foto (confira os preços e corrija se precisar)</label>
-        <textarea id="mpText" rows="8" placeholder="Coloque a foto acima e a Clara preenche aqui sozinha"></textarea>
+        <p class="muted">A foto vale só para o dia em que foi colocada. A Anni lê a foto e fala para o cliente o que tem hoje.</p>
+        <label>O que a Anni leu da foto (confira os preços e corrija se precisar)</label>
+        <textarea id="mpText" rows="8" placeholder="Coloque a foto acima e a Anni preenche aqui sozinha"></textarea>
         <button class="sec" style="margin-top:8px" onclick="saveMenuText()">Salvar correção</button>
         <button class="ghost" onclick="delMenuPhoto()">Remover foto</button></div>
     </div></div>
@@ -146,7 +146,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
     <div class="row" style="margin-top:8px"><button class="sec" onclick="saveStatusText()">Salvar texto</button><button class="ghost" onclick="clearStatus()">🗑️ Apagar status postados</button></div>
     <p id="stLog" class="muted"></p>
   </div>
-  <div class="card"><h3>🍢 Cardápio dos assados</h3><p class="muted" style="margin-top:-6px">Lista fixa: a Clara oferece todos os assados, todos os dias. Com foto = marmita + assados. Sem foto = só assados.</p>
+  <div class="card"><h3>🍢 Cardápio dos assados</h3><p class="muted" style="margin-top:-6px">Lista fixa: a Anni oferece todos os assados, todos os dias. Com foto = marmita + assados. Sem foto = só assados.</p>
     <div class="row" style="flex-wrap:wrap;margin-bottom:10px"><button onclick="setAll(1)">Ligar tudo</button><button class="sec" onclick="setAll(0)">Desligar tudo</button></div>
     <div style="overflow:auto"><table><thead><tr><th>Hoje</th><th>Item</th><th>Descrição</th><th>Categoria</th><th>Preço (R$)</th><th></th></tr></thead><tbody id="menuBody"></tbody></table></div>
     <h3 style="margin-top:20px">Adicionar item</h3>
@@ -176,7 +176,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
   </div>
 </section>
 
-<section id="p-contatos" class="page"><div class="head"><h2>Pedidos</h2><p class="muted">Últimos pedidos registrados pela Clara.</p></div>
+<section id="p-contatos" class="page"><div class="head"><h2>Pedidos</h2><p class="muted">Últimos pedidos registrados pela Anni.</p></div>
   <div class="card" style="overflow:auto"><table><thead><tr><th>#</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Endereço</th><th>Pagamento</th><th>Data</th><th></th></tr></thead><tbody id="orBody"></tbody></table></div>
   <details class="card" style="margin-top:16px;border:0"><summary style="font-size:14px">👥 Contatos</summary>
     <table><thead><tr><th>Nome</th><th>Telefone</th><th>Pedidos</th><th>Última mensagem</th><th>Disparos</th></tr></thead><tbody id="ctBody"></tbody></table></details>
@@ -194,7 +194,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
         <div class="row" style="margin-top:8px"><input id="waPhone" placeholder="Número do restaurante ex: 5511999999999"><button style="white-space:nowrap" onclick="pairCode()">Gerar código</button></div>
         <div id="waCode" style="font-size:28px;font-weight:700;letter-spacing:3px;color:var(--pri);margin-top:10px"></div>
         <span class="muted">No celular: <b>Dispositivos conectados → Conectar um dispositivo → Conectar com número de telefone</b> e digite o código.</span></div>
-      O celular continua funcionando. Se você responder um cliente pelo celular, a Clara pausa naquela conversa.</div>
+      O celular continua funcionando. Se você responder um cliente pelo celular, a Anni pausa naquela conversa.</div>
     <button class="bad" id="waLogout" style="display:none;margin-top:10px" onclick="waLogout()">Desconectar este número</button>
     <button class="sec" id="waNewQr" style="display:none;margin-top:10px" onclick="newQr()">🔄 Gerar novo QR code</button>
   </div>
@@ -219,20 +219,20 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
   <div class="grid">
   <div class="card"><h3>Restaurante</h3>
     <label>Nome</label><input data-k="restaurant_name"><label>Horário de funcionamento</label><input data-k="hours">
-    <label>Cozinha fecha às (hora; depois disso a Clara não manda cardápio e oferece o açougue)</label><input data-k="close_hour" type="number" min="0" max="24" style="width:100px" placeholder="auto">
-    <label>Quando alguém responde pelo celular</label><select data-k="pause_on_phone"><option value="0">A Clara continua atendendo (recomendado)</option><option value="1">Pausar a Clara naquela conversa</option></select>
+    <label>Cozinha fecha às (hora; depois disso a Anni não manda cardápio e oferece o açougue)</label><input data-k="close_hour" type="number" min="0" max="24" style="width:100px" placeholder="auto">
+    <label>Quando alguém responde pelo celular</label><select data-k="pause_on_phone"><option value="0">A Anni continua atendendo (recomendado)</option><option value="1">Pausar a Anni naquela conversa</option></select>
     <label>Entregas começam às (hora; antes disso é encomenda)</label><input data-k="delivery_start" type="number" min="0" max="23" style="width:100px">
     <label>Taxa de entrega por dia (R$, 0 = grátis)</label>
     <div class="fees"><span>Seg<input data-k="fee_1"></span><span>Ter<input data-k="fee_2"></span><span>Qua<input data-k="fee_3"></span><span>Qui<input data-k="fee_4"></span><span>Sex<input data-k="fee_5"></span><span>Sáb<input data-k="fee_6"></span><span>Dom<input data-k="fee_0"></span></div>
     <label>Formas de pagamento</label><input data-k="payment_methods">
     <label>Preços de segunda a sábado (marmita/almoço/buffet)</label><textarea data-k="weekday_prices" rows="5"></textarea>
     <label>Preços de domingo (marmita/almoço/buffet)</label><textarea data-k="sunday_prices" rows="5"></textarea>
-    <label>Chave Pix (a Clara manda para quem paga no Pix)</label><input data-k="pix_key" placeholder="CNPJ, telefone, e-mail ou chave aleatória">
+    <label>Chave Pix (a Anni manda para quem paga no Pix)</label><input data-k="pix_key" placeholder="CNPJ, telefone, e-mail ou chave aleatória">
     <label>Área de entrega</label><input data-k="delivery_area">
-    <label>Instagram (a Clara divulga no final do atendimento)</label><input data-k="instagram" placeholder="@seurestaurante">
+    <label>Instagram (a Anni divulga no final do atendimento)</label><input data-k="instagram" placeholder="@seurestaurante">
   </div>
-  <div class="card"><h3>Clara (IA)</h3>
-    <div class="row"><label class="sw"><input type="checkbox" id="aiGlobal"><span></span></label><b>Clara respondendo automaticamente</b></div>
+  <div class="card"><h3>Anni (IA)</h3>
+    <div class="row"><label class="sw"><input type="checkbox" id="aiGlobal"><span></span></label><b>Anni respondendo automaticamente</b></div>
     <label>Instruções extras (promoções, regras, jeito de falar...)</label><textarea data-k="extra_instructions" rows="6"></textarea>
     <label>Aviso ao mover para "Pedido sendo preparado"</label><input data-k="msg_preparando">
     <label>Aviso ao mover para "Saiu para entrega"</label><input data-k="msg_saiu_entrega">
@@ -303,10 +303,10 @@ async function openConv(id) {
   if (!document.activeElement?.closest('#chatHead select, #chatHead input')) {
     $('#chatHead').innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap">
       <div class="row"><div class="av">${ini(c.name)}</div><div><b>${esc(c.name || '+' + c.phone)}</b> <span class="muted">+${esc(c.phone)}</span><br>
-      <span class="badge ${c.ai_enabled ? 'on' : 'off'}">${c.ai_enabled ? '🤖 Clara atendendo' : '✋ Clara pausada'}</span></div></div>
+      <span class="badge ${c.ai_enabled ? 'on' : 'off'}">${c.ai_enabled ? '🤖 Anni atendendo' : '✋ Anni pausada'}</span></div></div>
       <div class="row" style="flex-wrap:wrap">
         ${!c.ai_enabled && c.status !== 'esperando' ? '<button class="sec" disabled>✋ Você está atendendo</button>' : `<button onclick="patch({ai_enabled:0,status:'entrada'})">✋ Assumir atendimento</button>`}
-        <button class="${c.ai_enabled ? 'sec' : ''}" ${c.ai_enabled ? 'disabled' : ''} onclick="patch({ai_enabled:1,status:'entrada'})">🤖 Devolver p/ Clara</button>
+        <button class="${c.ai_enabled ? 'sec' : ''}" ${c.ai_enabled ? 'disabled' : ''} onclick="patch({ai_enabled:1,status:'entrada'})">🤖 Devolver p/ Anni</button>
         <select style="width:auto" onchange="patch({stage:this.value})">${STAGES.map((s) => `<option value="${s[0]}" ${s[0] === c.stage ? 'selected' : ''}>${s[1]}</option>`).join('')}</select>
         ${c.status !== 'finalizado' ? `<button class="sec" onclick="patch({status:'finalizado'})">✔ Finalizar</button>` : `<button class="sec" onclick="patch({status:'entrada'})">Reabrir</button>`}
       </div></div>
@@ -316,7 +316,7 @@ async function openConv(id) {
   if (sig !== lastSig) {
     const box = $('#msgs');
     const atBottom = first || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-    box.innerHTML = messages.map((m) => `<div class="m ${m.sender === 'sistema' ? 'sistema' : m.direction}${!first && m.id > lastId ? ' new' : ''}">${esc(m.text)}<small>${m.sender} • ${when(m.created_at)}</small></div>`).join('');
+    box.innerHTML = messages.map((m) => `<div class="m ${m.sender === 'sistema' ? 'sistema' : m.direction}${!first && m.id > lastId ? ' new' : ''}">${esc(m.text)}<small>${m.sender === 'clara' ? 'anni' : m.sender} • ${when(m.created_at)}</small></div>`).join('');
     if (atBottom) box.scrollTo({ top: box.scrollHeight, behavior: first ? 'auto' : 'smooth' });
     lastSig = sig; lastId = messages[messages.length - 1]?.id || 0;
   }
@@ -347,7 +347,7 @@ async function loadKanban() {
     return `<div class="col" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="drop(event,'${k}')"><h3>${label} <span>${ls.length}</span></h3>
       ${ls.map((l, i) => `<div class="lead ${anim ? 'anim' : ''}" style="animation-delay:${(ci * 3 + i) * 30}ms" draggable="true" ondragstart="event.dataTransfer.setData('id',${l.id})" ondblclick="location.hash='conversas';openConv(${l.id})">
         <b>${esc(l.name || '+' + l.phone)}</b><div class="muted">📞 ${esc(l.phone)}</div>
-        <div class="row" style="justify-content:space-between;margin-top:8px"><span class="badge ${l.ai_enabled ? 'on' : 'off'}">${l.ai_enabled ? 'Clara' : 'Humano'}</span>${l.total ? `<span class="price">${brl(l.total)}</span>` : ''}</div>
+        <div class="row" style="justify-content:space-between;margin-top:8px"><span class="badge ${l.ai_enabled ? 'on' : 'off'}">${l.ai_enabled ? 'Anni' : 'Humano'}</span>${l.total ? `<span class="price">${brl(l.total)}</span>` : ''}</div>
         ${l.order_id ? `<button class="sec" style="margin-top:8px;padding:5px 10px;width:100%" onclick="event.stopPropagation();printOrder(${l.order_id})">🖨️ Reimprimir</button>` : ''}</div>`).join('') || '<p class="muted" style="text-align:center">Vazio</p>'}</div>`;
   }).join('');
 }
@@ -358,7 +358,7 @@ async function loadMenuPhoto() {
   const r = await api('/menu-photo');
   $('#mpPrev').innerHTML = r.url ? `<img src="${r.url}?${Date.now()}" style="width:100%;display:block">` : 'Sem foto';
   if (document.activeElement !== $('#mpText')) $('#mpText').value = r.text || '';
-  $('#mpStatus').innerHTML = !r.url ? '<span class="badge">🍢 Sem foto</span> Hoje a Clara atende como dia <b>só de assados</b>.' : r.today ? '<span class="badge on">✔ Dia de marmita</span> A Clara está usando esta foto.' : `<span class="badge off">Foto antiga (${esc(r.date)})</span> Hoje conta como dia <b>só de assados</b>. Se for dia de marmita, coloque a foto de hoje.`;
+  $('#mpStatus').innerHTML = !r.url ? '<span class="badge">🍢 Sem foto</span> Hoje a Anni atende como dia <b>só de assados</b>.' : r.today ? '<span class="badge on">✔ Dia de marmita</span> A Anni está usando esta foto.' : `<span class="badge off">Foto antiga (${esc(r.date)})</span> Hoje conta como dia <b>só de assados</b>. Se for dia de marmita, coloque a foto de hoje.`;
 }
 async function sendMenuPhoto() {
   $('#mpStatus').innerHTML = '⏳ Enviando e lendo a foto... (uns 10 segundos)';
@@ -501,7 +501,7 @@ async function loadWa() {
   if ($('#waQr').innerHTML !== img) $('#waQr').innerHTML = img;
   $('#waHelp').style.display = ok ? 'none' : ''; $('#waLogout').style.display = ok ? '' : 'none'; $('#waNewQr').style.display = ok ? 'none' : '';
 }
-async function waLogout() { if (confirm('Desconectar o WhatsApp? A Clara para de responder até ler o QR de novo.')) { await api('/whatsapp/logout', { method: 'POST' }); loadWa(); } }
+async function waLogout() { if (confirm('Desconectar o WhatsApp? A Anni para de responder até ler o QR de novo.')) { await api('/whatsapp/logout', { method: 'POST' }); loadWa(); } }
 async function pairCode() {
   $('#waCode').textContent = '⏳';
   const r = await api('/whatsapp/pair', { method: 'POST', body: { phone: $('#waPhone').value } });
@@ -526,7 +526,7 @@ async function loadSettings() {
   const [s, m] = await Promise.all([api('/settings'), api('/meta')]);
   document.querySelectorAll('[data-k]').forEach((e) => e.value = s[e.dataset.k] ?? '');
   $('#aiGlobal').checked = s.ai_global === '1';
-  $('#status').textContent = `WhatsApp ${m.whatsapp.status === 'conectado' ? 'conectado' : 'desconectado'} • Clara ${m.ai ? 'configurada' : 'sem chave de API'}`;
+  $('#status').textContent = `WhatsApp ${m.whatsapp.status === 'conectado' ? 'conectado' : 'desconectado'} • Anni ${m.ai ? 'configurada' : 'sem chave de API'}`;
 }
 async function saveSettings() {
   const body = { ai_global: $('#aiGlobal').checked ? '1' : '0' };
@@ -582,9 +582,9 @@ init().catch(() => {});
   <ol style="line-height:1.7;padding-left:20px">
    <li><b>WhatsApp conectado?</b> A bolinha do WhatsApp no menu tem que estar verde.</li>
    <li><b>Impressora:</b> deixe o computador da impressora ligado (bolinha verde).</li>
-   <li><b>Dia de marmita:</b> vá em <b>🍢 Cardápio do dia</b> e coloque a <b>foto do cardápio</b> lá em cima. Pronto: a Clara lê sozinha e o sistema posta nos status (cardápio → texto de encomendas → cartazes).</li>
+   <li><b>Dia de marmita:</b> vá em <b>🍢 Cardápio do dia</b> e coloque a <b>foto do cardápio</b> lá em cima. Pronto: a Anni lê sozinha e o sistema posta nos status (cardápio → texto de encomendas → cartazes).</li>
    <li><b>Dia só de assados:</b> não coloque foto. Ligue só os assados que tem hoje na lista.</li>
-   <li><b>Conferir:</b> veja se o texto "O que a Clara leu" está certo. Se errou algo, corrija e clique <b>Salvar correção</b>.</li>
+   <li><b>Conferir:</b> veja se o texto "O que a Anni leu" está certo. Se errou algo, corrija e clique <b>Salvar correção</b>.</li>
    <li><b>Pedidos:</b> chegam em <b>📋 Funil de pedidos</b> e imprimem 2 vias sozinhos (restaurante e motoboy).</li>
    <li><b>Cliente pediu atendente?</b> A conversa aparece em <b>💬 Conversas</b> marcada para você responder.</li>
    <li><b>Errou o status?</b> Em Cardápio do dia clique <b>🗑️ Apagar status postados</b>.</li>

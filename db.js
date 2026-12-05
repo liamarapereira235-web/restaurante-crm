@@ -163,7 +163,7 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_assados_v2'").get()) {
 // Filé com bacon é vendido por unidade (não tem meio espeto)
 db.prepare("UPDATE menu_items SET category = 'Por unidade', description = 'unidade' WHERE name = 'Filé com bacon' AND category = 'Espetos'").run();
 
-// Remove o horário da Clara (ela volta a atender 24h)
+// Remove o horário da Anni (ela volta a atender 24h)
 db.prepare("DELETE FROM settings WHERE key IN ('ai_start', 'ai_end')").run();
 
 function getSettings() {

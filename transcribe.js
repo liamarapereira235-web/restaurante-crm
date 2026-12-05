@@ -1,5 +1,5 @@
 // Transcreve áudios (mensagens de voz) para texto usando o Whisper do Groq.
-// Precisa da variável GROQ_API_KEY (console.groq.com). Sem ela, a Clara pede para o cliente escrever.
+// Precisa da variável GROQ_API_KEY (console.groq.com). Sem ela, a Anni pede para o cliente escrever.
 async function transcribe(buffer, mime = 'audio/ogg') {
   if (!process.env.GROQ_API_KEY) return null;
   const form = new FormData();

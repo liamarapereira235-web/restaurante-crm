@@ -1,4 +1,4 @@
-// Clara: agente de IA (Claude) que atende os clientes no WhatsApp
+// Anni: agente de IA (Claude) que atende os clientes no WhatsApp
 const Anthropic = require('@anthropic-ai/sdk');
 const { db, getSettings, addMessage } = require('./db');
 const wa = require('./whatsapp');
@@ -184,7 +184,7 @@ Hoje é ${hoje().dow === 0 ? 'DOMINGO: use os preços de domingo (eles valem mai
 
 // Prompt depois que a cozinha fecha: só açougue
 function promptAcougue(s) {
-  return `Você é a Clara, atendente virtual do ${s.restaurant_name}, conversando com clientes pelo WhatsApp. Mensagens curtas, português do Brasil, tom caloroso, no máximo 1 emoji. Negrito com *um asterisco*.
+  return `Você é a Anni, atendente virtual do ${s.restaurant_name}, conversando com clientes pelo WhatsApp. Mensagens curtas, português do Brasil, tom caloroso, no máximo 1 emoji. Negrito com *um asterisco*.
 
 - O ${s.restaurant_name} é UM restaurante: use sempre o masculino ("o ${s.restaurant_name}", "no ${s.restaurant_name}", "do ${s.restaurant_name}"), nunca "a", "na" ou "da".
 
@@ -200,7 +200,7 @@ ${s.extra_instructions ? `\nInstruções do dono do restaurante:\n${s.extra_inst
 
 function systemPrompt(s) {
   if (cozinhaFechada(s)) return promptAcougue(s);
-  return `Você é a Clara, atendente virtual do restaurante ${s.restaurant_name}, conversando com clientes pelo WhatsApp.
+  return `Você é a Anni, atendente virtual do restaurante ${s.restaurant_name}, conversando com clientes pelo WhatsApp.
 
 Seu trabalho: tirar dúvidas, apresentar o cardápio do dia e anotar pedidos de forma simpática e objetiva.
 
@@ -352,12 +352,12 @@ async function runTool(name, input, contact) {
       return `Pedido registrado. Total: ${brl(total)}${isPickup ? ' (retirada, sem taxa)' : ' (com taxa de entrega)'}.`;
     }
     case 'transferir_para_atendente':
-      // Trava: transferência sem motivo de verdade não pausa a Clara
+      // Trava: transferência sem motivo de verdade não pausa a Anni
       if (!input.motivo || input.motivo.trim().length < 8 || /^\s*(no[_ -]?op|nada|nenhum|n\/a|teste|-)\s*$/i.test(input.motivo))
         return 'NÃO transferido: não há motivo real. Continue atendendo normalmente e não comente isso com o cliente.';
       db.prepare(`UPDATE contacts SET status = 'esperando', ai_enabled = 0, alert_at = datetime('now') WHERE id = ?`).run(contact.id);
       db.prepare(`INSERT INTO messages (contact_id, direction, sender, text) VALUES (?, 'out', 'sistema', ?)`)
-        .run(contact.id, `Clara transferiu para atendente: ${input.motivo}`);
+        .run(contact.id, `Anni transferiu para atendente: ${input.motivo}`);
       return 'Conversa transferida. Avise o cliente que um atendente vai continuar.';
     case 'cancelar_pedido':
       db.prepare(`UPDATE contacts SET stage = 'cancelamento' WHERE id = ?`).run(contact.id);
@@ -367,7 +367,7 @@ async function runTool(name, input, contact) {
   }
 }
 
-// Monta o histórico (últimas mensagens) no formato da API, alternando cliente/Clara
+// Monta o histórico (últimas mensagens) no formato da API, alternando cliente/Anni
 function buildHistory(contactId) {
   const rows = db.prepare(`SELECT * FROM (SELECT * FROM messages WHERE contact_id = ? AND sender <> 'sistema'
     ORDER BY id DESC LIMIT 40) ORDER BY id`).all(contactId);
@@ -383,7 +383,7 @@ function buildHistory(contactId) {
   return msgs;
 }
 
-// Gera a resposta da Clara para um contato. Retorna o texto a enviar (ou null).
+// Gera a resposta da Anni para um contato. Retorna o texto a enviar (ou null).
 const FALSO_REGISTRO = /(anotad[oa]|registrad[oa]|anotei|registrei|pedido (foi |está |esta )?(confirmado|realizado|recebido|feito)|já (está|esta) (anotado|registrado|confirmado))/i;
 
 // Tira "observações internas" que a IA às vezes escreve e que não podem ir para o cliente

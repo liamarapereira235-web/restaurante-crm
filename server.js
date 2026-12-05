@@ -59,7 +59,7 @@ async function runClara(contactId) {
   const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(contactId);
   if (!contact || !contact.ai_enabled || getSettings().ai_global !== '1') return;
   if (!process.env.ANTHROPIC_API_KEY) {
-    addMessage(contactId, 'out', 'sistema', 'Clara desligada: falta colocar ANTHROPIC_API_KEY nas Variables do Railway.');
+    addMessage(contactId, 'out', 'sistema', 'Anni desligada: falta colocar ANTHROPIC_API_KEY nas Variables do Railway.');
     return;
   }
   busy.add(contactId);
@@ -69,14 +69,14 @@ async function runClara(contactId) {
     try { text = await clara.reply(contact); }
     catch (e) {
       // Falha momentânea da IA: tenta de novo uma vez antes de chamar um atendente
-      console.error('Erro na Clara (tentando de novo):', e.message);
+      console.error('Erro na Anni (tentando de novo):', e.message);
       await new Promise((r) => setTimeout(r, 4000));
       text = await clara.reply(contact);
     }
     if (text) await sendToContact(contact, text, 'clara');
     if (db.prepare('SELECT stage FROM contacts WHERE id = ?').get(contactId)?.stage === 'cancelamento') apagarCancelado(contactId);
   } catch (e) {
-    console.error('Erro na Clara:', e.message);
+    console.error('Erro na Anni:', e.message);
     addMessage(contactId, 'out', 'sistema', `Erro da IA: ${e.message}`);
     db.prepare(`UPDATE contacts SET status = 'esperando', ai_enabled = 0, alert_at = datetime('now') WHERE id = ?`).run(contactId);
     await sendToContact(contact, 'Só um instante, já vou te atender! 😊', 'clara');
@@ -203,7 +203,7 @@ api.post('/whatsapp/pair', async (req, res) => {
 api.post('/whatsapp/logout', async (_req, res) => { await wa.logout(); res.json({ ok: true }); });
 
 // Mudança para o computador do restaurante: o instalador baixa o banco e as imagens
-// e depois pede para desligar a Clara e o WhatsApp daqui (para não responderem em dobro)
+// e depois pede para desligar a Anni e o WhatsApp daqui (para não responderem em dobro)
 api.get('/migrate/db', (_req, res) => {
   const tmp = path.join(path.dirname(UPLOAD_DIR), `backup-${Date.now()}.db`);
   db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
@@ -215,7 +215,7 @@ api.post('/migrate/finish', async (_req, res) => {
   db.prepare("UPDATE settings SET value = '0' WHERE key = 'ai_global'").run();
   res.json({ ok: true });
   try { await wa.logout(); } catch (e) { console.error('Erro ao desconectar WhatsApp:', e.message); }
-  console.log('Sistema passou para o computador do restaurante: Clara e WhatsApp desligados aqui.');
+  console.log('Sistema passou para o computador do restaurante: Anni e WhatsApp desligados aqui.');
 });
 
 api.get('/conversations', (req, res) => {
@@ -241,7 +241,7 @@ api.post('/conversations/:id/send', async (req, res) => {
   res.json({ ok });
 });
 
-// Clientes esperando uma pessoa (Clara transferiu / pediu atendente)
+// Clientes esperando uma pessoa (Anni transferiu / pediu atendente)
 // Só toca para quem pediu nos últimos 20 min e ainda não foi respondido por ninguém
 api.get('/alerts', (_req, res) => res.json(db.prepare("SELECT id, name, phone FROM contacts WHERE alert_at IS NOT NULL AND alert_at >= datetime('now', '-20 minutes') AND ai_enabled = 0 AND last_message_at IS NOT NULL").all()));
 api.patch('/conversations/:id', async (req, res) => {
@@ -261,7 +261,7 @@ api.patch('/conversations/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-// Simulador: testa a Clara sem WhatsApp
+// Simulador: testa a Anni sem WhatsApp
 api.post('/simulate', (req, res) => {
   const { phone, name, text } = req.body;
   if (!phone || !text) return res.sendStatus(400);
@@ -358,7 +358,7 @@ api.post('/menu-photo', (req, res) => {
   set.run('menu_photo', file);
   set.run('menu_photo_date', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }));
   set.run('menu_photo_text', '');
-  // A Clara lê a foto e transcreve os itens e preços
+  // A Anni lê a foto e transcreve os itens e preços
   clara.lerFotoCardapio(file)
     .then((t) => { set.run('menu_photo_text', t); res.json({ ok: true, text: t, status: postarStatus(undefined, true) }); })
     .catch((e) => { console.error('Erro ao ler foto do cardápio:', e.message); res.json({ ok: true, text: '', readError: e.message, status: postarStatus(undefined, true) }); });
@@ -529,18 +529,18 @@ app.listen(port, () => {
   wa.start(path.dirname(UPLOAD_DIR), (m) => {
     if (m.nameUpdate) return db.prepare("UPDATE contacts SET name = ? WHERE phone = ? AND (name IS NULL OR name = '')").run(m.name, m.phone);
     if (!m.fromMe) return handleInbound(m.phone, m.name, m.text, m.id, m.jid);
-    // Alguém respondeu pelo celular: registra e pausa a Clara nessa conversa para não responder em dobro
+    // Alguém respondeu pelo celular: registra e pausa a Anni nessa conversa para não responder em dobro
     if (db.prepare('SELECT 1 FROM messages WHERE wa_id = ?').get(m.id)) return;
     const contact = upsertContact(m.phone, '', m.jid);
     // Resposta saindo do celular poucos segundos depois do cliente = resposta automática do
-    // WhatsApp Business (saudação / IA do app), não uma pessoa: registra mas NÃO pausa a Clara
+    // WhatsApp Business (saudação / IA do app), não uma pessoa: registra mas NÃO pausa a Anni
     const ult = db.prepare("SELECT (julianday('now') - julianday(created_at)) * 86400 AS seg FROM messages WHERE contact_id = ? AND direction = 'in' ORDER BY id DESC LIMIT 1").get(contact.id);
     const automatica = ult && ult.seg < 30;
     addMessage(contact.id, 'out', automatica ? 'sistema' : 'atendente', automatica ? `[resposta automática do celular] ${m.text}` : m.text, m.id);
     if (automatica) return console.warn('Resposta automática do WhatsApp Business detectada — desligue-a no celular');
     if (contact.ai_enabled && getSettings().pause_on_phone === '1') {
       db.prepare('UPDATE contacts SET ai_enabled = 0 WHERE id = ?').run(contact.id);
-      addMessage(contact.id, 'out', 'sistema', 'Resposta enviada pelo celular: Clara pausada nesta conversa.');
+      addMessage(contact.id, 'out', 'sistema', 'Resposta enviada pelo celular: Anni pausada nesta conversa.');
     }
   });
 });

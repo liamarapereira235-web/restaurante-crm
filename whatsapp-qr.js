@@ -189,7 +189,7 @@ async function pairCode(phone) {
   return code.match(/.{1,4}/g).join('-');
 }
 
-// Mostra "digitando..." para o cliente enquanto a Clara pensa
+// Mostra "digitando..." para o cliente enquanto a Anni pensa
 function typing(jid) { if (sock && state.status === 'conectado') sock.sendPresenceUpdate('composing', jid).catch(() => {}); }
 
 module.exports = { deleteStatus, postStatus, typing, start, sendText, sendImage, logout, pairCode, state };
