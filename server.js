@@ -490,7 +490,12 @@ app.listen(port, () => {
     // Alguém respondeu pelo celular: registra e pausa a Clara nessa conversa para não responder em dobro
     if (db.prepare('SELECT 1 FROM messages WHERE wa_id = ?').get(m.id)) return;
     const contact = upsertContact(m.phone, '', m.jid);
-    addMessage(contact.id, 'out', 'atendente', m.text, m.id);
+    // Resposta saindo do celular poucos segundos depois do cliente = resposta automática do
+    // WhatsApp Business (saudação / IA do app), não uma pessoa: registra mas NÃO pausa a Clara
+    const ult = db.prepare("SELECT (julianday('now') - julianday(created_at)) * 86400 AS seg FROM messages WHERE contact_id = ? AND direction = 'in' ORDER BY id DESC LIMIT 1").get(contact.id);
+    const automatica = ult && ult.seg < 30;
+    addMessage(contact.id, 'out', automatica ? 'sistema' : 'atendente', automatica ? `[resposta automática do celular] ${m.text}` : m.text, m.id);
+    if (automatica) return console.warn('Resposta automática do WhatsApp Business detectada — desligue-a no celular');
     if (contact.ai_enabled) {
       db.prepare('UPDATE contacts SET ai_enabled = 0 WHERE id = ?').run(contact.id);
       addMessage(contact.id, 'out', 'sistema', 'Resposta enviada pelo celular: Clara pausada nesta conversa.');
