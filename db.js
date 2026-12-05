@@ -160,6 +160,8 @@ if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seed_assados_v2'").get()) {
   db.prepare("UPDATE menu_items SET description = 'espeto' WHERE name = 'Coração'").run();
   db.prepare("INSERT INTO settings (key, value) VALUES ('seed_assados_v2', '1')").run();
 }
+// Filé com bacon é vendido por unidade (não tem meio espeto)
+db.prepare("UPDATE menu_items SET category = 'Por unidade', description = 'unidade' WHERE name = 'Filé com bacon' AND category = 'Espetos'").run();
 
 function getSettings() {
   const out = {};

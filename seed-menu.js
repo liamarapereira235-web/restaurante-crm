@@ -10,7 +10,7 @@ module.exports = [
   ['Espetos', 'Coração', 27.9, 'espeto'],
   ['Espetos', 'Picanha', 99.9, 'espeto inteiro'],
   ['Espetos', 'Cordeiro', 54.9, 'espeto inteiro'],
-  ['Espetos', 'Filé com bacon', 9.9, 'espeto'],
+  ['Por unidade', 'Filé com bacon', 9.9, 'unidade'],
   ['Espetos', 'Lombo suíno', 39.9, 'espeto inteiro'],
   ['Por unidade', '½ frango assado com porção de polenta', 29.9, ''],
   ['Por unidade', 'Sobrecoxa', 8.5, ''],
