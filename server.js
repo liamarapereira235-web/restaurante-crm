@@ -202,6 +202,21 @@ api.post('/whatsapp/pair', async (req, res) => {
 });
 api.post('/whatsapp/logout', async (_req, res) => { await wa.logout(); res.json({ ok: true }); });
 
+// Mudança para o computador do restaurante: o instalador baixa o banco e as imagens
+// e depois pede para desligar a Clara e o WhatsApp daqui (para não responderem em dobro)
+api.get('/migrate/db', (_req, res) => {
+  const tmp = path.join(path.dirname(UPLOAD_DIR), `backup-${Date.now()}.db`);
+  db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
+  res.download(tmp, 'data.db', () => fs.rmSync(tmp, { force: true }));
+});
+api.get('/migrate/files', (_req, res) => res.json(fs.readdirSync(UPLOAD_DIR).filter((f) => fs.statSync(path.join(UPLOAD_DIR, f)).isFile())));
+api.post('/migrate/finish', async (_req, res) => {
+  db.prepare("UPDATE settings SET value = '0' WHERE key = 'ai_global'").run();
+  res.json({ ok: true });
+  try { await wa.logout(); } catch (e) { console.error('Erro ao desconectar WhatsApp:', e.message); }
+  console.log('Sistema passou para o computador do restaurante: Clara e WhatsApp desligados aqui.');
+});
+
 api.get('/conversations', (req, res) => {
   const q = `%${req.query.q || ''}%`;
   res.json(db.prepare(`SELECT c.*, (SELECT text FROM messages WHERE contact_id = c.id ORDER BY id DESC LIMIT 1) AS last_text
