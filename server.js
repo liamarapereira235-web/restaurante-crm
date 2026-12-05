@@ -273,6 +273,14 @@ setInterval(() => {
   db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('last_cleanup', ?)").run(dia);
   limparMensagens();
 }, 60000);
+// Meia-noite (Brasília): tira a foto do cardápio do dia anterior
+setInterval(() => {
+  const s = getSettings();
+  if (!s.menu_photo || !s.menu_photo_date) return;
+  if (s.menu_photo_date === new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })) return;
+  db.prepare("UPDATE settings SET value = '' WHERE key IN ('menu_photo', 'menu_photo_date', 'menu_photo_text')").run();
+  console.log('Cardápio do dia anterior removido');
+}, 60000);
 
 api.get('/pipeline', (_req, res) => {
   res.json(db.prepare(`SELECT c.id, c.name, c.phone, c.stage, c.ai_enabled, c.last_message_at,
