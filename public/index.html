@@ -299,7 +299,7 @@ async function openConv(id) {
       <div class="compose"><textarea id="reply" rows="2" placeholder="Escreva uma mensagem (Enter envia)"></textarea><button onclick="sendMsg()">Enviar</button></div>`;
     $('#reply').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); } };
   }
-  if (!document.activeElement?.closest('#chatHead')) {
+  if (!document.activeElement?.closest('#chatHead select, #chatHead input')) {
     $('#chatHead').innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap">
       <div class="row"><div class="av">${ini(c.name)}</div><div><b>${esc(c.name || '+' + c.phone)}</b> <span class="muted">+${esc(c.phone)}</span><br>
       <span class="badge ${c.ai_enabled ? 'on' : 'off'}">${c.ai_enabled ? '🤖 Clara atendendo' : '✋ Clara pausada'}</span></div></div>
@@ -322,7 +322,7 @@ async function openConv(id) {
   if (first) loadConvs();
 }
 async function sendMsg() { const t = $('#reply').value.trim(); if (!t) return; $('#reply').value = ''; await api(`/conversations/${cur}/send`, { method: 'POST', body: { text: t } }); openConv(cur); }
-async function patch(body) { await api('/conversations/' + cur, { method: 'PATCH', body }); openConv(cur); loadConvs(); }
+async function patch(body) { document.activeElement?.blur(); await api('/conversations/' + cur, { method: 'PATCH', body }); openConv(cur); loadConvs(); checkAlerts(); }
 async function simulate() {
   await api('/simulate', { method: 'POST', body: { phone: $('#simPhone').value, name: $('#simName').value, text: $('#simText').value } });
   $('#simText').value = ''; loadConvs();
