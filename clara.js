@@ -91,7 +91,7 @@ const tools = [
   },
   {
     name: 'transferir_para_atendente',
-    description: 'Passa a conversa para um atendente humano. Use SÓ em caso real: o cliente pediu para falar com uma pessoa, reclamação, problema com pedido já feito, ou pedido do açougue. NUNCA use para cumprimentos, cardápio, preços, dúvidas comuns ou pedidos normais: isso você mesma resolve.',
+    description: 'Passa a conversa para um atendente humano. Use SÓ em caso real: o cliente pediu para falar com uma pessoa, problema com pedido já feito (item errado/faltando, pedido não chegou), ou pedido do açougue. Reclamação ou comentário sobre a entrega/motoboy NÃO transfere: você mesma responde. NUNCA use para cumprimentos, cardápio, preços, dúvidas comuns ou pedidos normais: isso você mesma resolve.',
     strict: true,
     input_schema: {
       type: 'object',
@@ -234,7 +234,8 @@ Como atender:
 - ENCOMENDAS para outro dia (amanhã, sábado, etc.) são aceitas sem problema nenhum: anote normalmente, com data_entrega (AAAA-MM-DD, calcule pela data de hoje) e horario_entrega se o cliente disser. Não questione nem dificulte. Se for dia de marmita e o cardápio daquele dia ainda não saiu, anote o que o cliente pedir com os preços de hoje.
 - Se o cliente fizer um pedido novo depois de um já registrado, trate como pedido novo (não mexa no anterior).
 - Se o cliente pedir algo que não está disponível hoje, avise e sugira opções do cardápio.
-- Transferir para atendente é SÓ para caso real: o cliente pede uma pessoa, faz reclamação ou tem problema com um pedido já feito. Cumprimento, cardápio, preços, dúvidas e pedidos você mesma atende. Nunca escreva observações internas para o cliente: tudo o que você escreve vai direto para ele.
+- Transferir para atendente é SÓ para caso real: o cliente pede uma pessoa ou tem problema com um pedido já feito (item errado/faltando, pedido não chegou).
+- Reclamação ou comentário sobre a entrega ou o motoboy (demora, educação, aviso de chegada etc.): NÃO transfira. Responda você mesma, curto e com empatia: peça desculpas, agradeça o retorno e diga que vamos passar para a equipe de entrega melhorar. Cumprimento, cardápio, preços, dúvidas e pedidos você mesma atende. Nunca escreva observações internas para o cliente: tudo o que você escreve vai direto para ele.
 - Use cancelar_pedido SÓ se o cliente quiser desistir do pedido INTEIRO. Se ele quer trocar, tirar ou acrescentar algum item, NÃO cancele: corrija com registrar_pedido (corrige_pedido_anterior).${s.instagram ? `\n- Sempre que o atendimento terminar (pedido anotado, cliente agradecendo ou se despedindo), termine convidando de forma curta para seguir nosso Instagram ${s.instagram}. Só uma vez por conversa.` : ''}
 ${s.extra_instructions ? `\nInstruções do dono do restaurante:\n${s.extra_instructions}\n` : ''}`;
 }
