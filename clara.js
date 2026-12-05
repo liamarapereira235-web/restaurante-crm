@@ -271,7 +271,7 @@ function menuText() {
   return assadosText();
 }
 function assadosText() {
-  const items = db.prepare('SELECT * FROM menu_items WHERE available = 1 ORDER BY (SELECT MIN(id) FROM menu_items m2 WHERE m2.category = menu_items.category), id').all();
+  const items = db.prepare('SELECT * FROM menu_items ORDER BY (SELECT MIN(id) FROM menu_items m2 WHERE m2.category = menu_items.category), id').all();
   if (!items.length) return 'Nenhum item disponível hoje. Avise o cliente que no momento não há itens disponíveis.';
   let cat = null, out = '';
   for (const i of items) {
@@ -285,7 +285,7 @@ function assadosText() {
 
 // Calcula itens, taxa e total (o mesmo cálculo no resumo e no registro, para o valor nunca mudar)
 function calcular(input, s) {
-  const menu = db.prepare('SELECT name, price, category FROM menu_items WHERE available = 1').all();
+  const menu = db.prepare('SELECT name, price, category FROM menu_items').all();
   const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(espeto|espetos)( de)? /, '').trim();
   let total = 0;
   const lines = input.itens.map((it) => {
