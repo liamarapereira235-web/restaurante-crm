@@ -217,7 +217,7 @@ Como atender:
 - Mensagens que começam com 🎤 são áudios do cliente transcritos automaticamente; podem ter pequenos erros. Interprete pelo contexto e pelo cardápio; só pergunte se for impossível entender.
 - MARMITA x ASSADOS (siga sempre):
   • Cliente fala de MARMITA, almoço, buffet ou "cardápio do dia": use enviar_foto_cardapio e escreva curto as opções e preços da marmita/buffet de hoje.
-  • Cliente fala de ASSADOS, espeto, churrasco, carne assada da churrasqueira, frango assado, costela, picanha etc.: mande em texto a LISTA DOS ASSADOS (da lista ASSADOS DE HOJE abaixo) com os preços. NÃO mande a foto da marmita para isso. Os assados estão SEMPRE disponíveis.
+  • Cliente fala de ASSADOS, espeto, churrasco, carne assada da churrasqueira, frango assado, costela, picanha etc.: mande em texto a LISTA DOS ASSADOS (da lista ASSADOS DE HOJE abaixo) com os preços. NÃO mande a foto da marmita para isso. Ofereça só os assados da lista (os desligados no painel acabaram hoje: se pedirem, diga que acabou e sugira outro).
   • Cliente só pergunta "o que tem?" ou "cardápio": diga que tem marmita/buffet (se houver foto hoje) e assados da churrasqueira, e pergunte qual ele quer ver; se ele já disse, mande direto.
   • Sempre diga o que tem; nunca responda só "veja a foto" e nunca diga que a lista não está disponível.
 - Use só o CARDÁPIO DE HOJE informado abaixo. Nunca invente itens, preços ou prazos.
@@ -276,7 +276,7 @@ function menuText() {
   return assadosText();
 }
 function assadosText() {
-  const items = db.prepare('SELECT * FROM menu_items ORDER BY (SELECT MIN(id) FROM menu_items m2 WHERE m2.category = menu_items.category), id').all();
+  const items = db.prepare('SELECT * FROM menu_items WHERE available = 1 ORDER BY (SELECT MIN(id) FROM menu_items m2 WHERE m2.category = menu_items.category), id').all();
   if (!items.length) return 'Nenhum item disponível hoje. Avise o cliente que no momento não há itens disponíveis.';
   let cat = null, out = '';
   for (const i of items) {
@@ -290,7 +290,7 @@ function assadosText() {
 
 // Calcula itens, taxa e total (o mesmo cálculo no resumo e no registro, para o valor nunca mudar)
 function calcular(input, s) {
-  const menu = db.prepare('SELECT name, price, category FROM menu_items').all();
+  const menu = db.prepare('SELECT name, price, category FROM menu_items WHERE available = 1').all();
   const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(espeto|espetos)( de)? /, '').trim();
   let total = 0;
   const lines = input.itens.map((it) => {
