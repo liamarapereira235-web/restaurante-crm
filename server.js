@@ -289,6 +289,14 @@ setInterval(() => {
   db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('last_cleanup', ?)").run(dia);
   limparMensagens();
 }, 60000);
+// Meia-noite (Brasília): religa todos os assados (o que acabou ontem volta a valer)
+setInterval(() => {
+  const dia = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  if (getSettings().assados_reset === dia) return;
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('assados_reset', ?)").run(dia);
+  if (getSettings().assados_reset_inicio) db.prepare('UPDATE menu_items SET available = 1').run();
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('assados_reset_inicio', '1')").run();
+}, 60000);
 // Meia-noite (Brasília): tira a foto do cardápio do dia anterior
 setInterval(() => {
   const s = getSettings();
