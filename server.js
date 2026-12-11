@@ -209,11 +209,11 @@ api.get('/migrate/db', (_req, res) => {
   db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
   res.download(tmp, 'data.db', () => fs.rmSync(tmp, { force: true }));
 });
-// No notebook o zip não vem junto: busca a versão mais nova no Railway
+// No notebook o zip não vem junto
 api.get('/instalador.zip', (_req, res) => {
   const f = path.join(__dirname, 'instalador-clara-pc.zip');
   if (fs.existsSync(f)) return res.download(f);
-  res.redirect('https://restaurante-crm-production.up.railway.app/baixar-instalador');
+  res.type('html').send('<meta charset=utf-8><p style="font:18px sans-serif;padding:30px">O instalador novo não fica no computador. Peça o arquivo <b>instalador-clara-pc.zip</b> no Claude e baixe por lá. <a href="/">Voltar</a></p>');
 });
 api.get('/migrate/files', (_req, res) => res.json(fs.readdirSync(UPLOAD_DIR).filter((f) => fs.statSync(path.join(UPLOAD_DIR, f)).isFile())));
 api.post('/migrate/finish', async (_req, res) => {
