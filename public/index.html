@@ -145,7 +145,7 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
     <div id="stList" class="row" style="flex-wrap:wrap;gap:10px"></div>
     <label>Adicionar imagem</label><input type="file" id="stFile" accept="image/jpeg,image/png" onchange="addStatusImg()">
     <label>Texto que vai logo depois do cardápio</label><textarea id="stText" rows="2"></textarea>
-    <div class="row" style="margin-top:8px"><button class="sec" onclick="saveStatusText()">Salvar texto</button><button class="ghost" onclick="clearStatus()">🗑️ Apagar status postados</button></div>
+    <div class="row" style="margin-top:8px"><button class="sec" onclick="saveStatusText()">Salvar texto</button><button onclick="postarAgora()">📢 Postar nos status agora</button><button class="ghost" onclick="clearStatus()">🗑️ Apagar status postados</button></div>
     <p id="stLog" class="muted"></p>
   </div>
   <div class="card"><h3>🍢 Cardápio dos assados</h3><p class="muted" style="margin-top:-6px">Desligue o que acabou hoje: a Anni não oferece. Com foto = marmita + assados. Sem foto = só assados.</p>
@@ -424,6 +424,11 @@ async function clearStatus() {
   toast(r.apagados ? `🗑️ ${r.apagados} status apagados` : 'Nenhum status do sistema para apagar', !r.apagados);
   alert('Status postados ANTES de hoje (ou postados direto pelo celular) só podem ser apagados no celular: WhatsApp → Atualizações → Meu status → segure → Apagar.');
 }
+async function postarAgora() {
+  const r = await api('/status/post', { method: 'POST' });
+  if (r.error) { toast('⚠️ ' + r.error, 1); alert('Status não postado: ' + r.error); return; }
+  toast(`📢 Postando ${r.itens} status para ${r.total} contatos...`); watchStatus();
+}
 function watchStatus() {
   const t = setInterval(async () => {
     const l = await api('/menu-photo/status'); $('#stLog').textContent = l.msg;
@@ -433,6 +438,7 @@ function watchStatus() {
 async function delMenuPhoto() { await api('/menu-photo', { method: 'DELETE' }); loadMenuPhoto(); loadStatusExtras(); }
 async function loadMenu() {
   loadMenuPhoto(); loadStatusExtras();
+  api('/menu-photo/status').then((l) => { $('#stLog').textContent = l.msg || 'Nenhum status postado desde que o sistema ligou.'; if (l.running) watchStatus(); }).catch(() => {});
   const items = await api('/menu');
   $('#menuBody').innerHTML = items.map((i) => `<tr data-id="${i.id}">
     <td><label class="sw"><input type="checkbox" ${i.available ? 'checked' : ''} onchange="saveItem(${i.id})"><span></span></label></td>

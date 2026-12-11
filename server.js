@@ -441,6 +441,11 @@ function postarStatus(caption, force) {
 }
 function statusKeys() { try { return JSON.parse(getSettings().status_keys || '[]').filter((k) => Date.now() - k.at < 26 * 3600e3); } catch { return []; } }
 function saveStatusKeys(ks) { db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('status_keys', ?)").run(JSON.stringify(ks)); }
+api.post('/status/post', (_req, res) => {
+  const r = postarStatus(undefined, true);
+  if (r.error) statusLog.msg = '⚠️ ' + r.error;
+  res.json(r);
+});
 api.post('/status/clear', async (_req, res) => {
   if (wa.status().status !== 'conectado') return res.json({ error: 'WhatsApp desconectado.' });
   const ks = statusKeys();
