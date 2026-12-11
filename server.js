@@ -382,7 +382,7 @@ api.post('/menu-photo', (req, res) => {
   const leitura = Promise.race([clara.lerFotoCardapio(file), new Promise((_, no) => setTimeout(() => no(new Error('demorou demais')), 90000))]);
   leitura.then((t) => { if (getSettings().menu_photo === file) set.run('menu_photo_text', t); })
     .catch((e) => { console.error('Erro ao ler foto do cardápio:', e.message); set.run('menu_photo_error', String(e.message).slice(0, 300)); })
-    .finally(() => { set.run('menu_photo_reading', ''); try { const r = postarStatus(undefined, true); if (r.error) console.log('Status:', r.error); } catch (e) { console.error('Erro status', e.message); } });
+    .finally(() => { set.run('menu_photo_reading', ''); try { const r = postarStatus(undefined, true); if (r.error) { console.log('Status:', r.error); statusLog.msg = '⚠️ Status não postado: ' + r.error; } } catch (e) { console.error('Erro status', e.message); } });
 });
 const extras = () => { try { return JSON.parse(getSettings().status_extras || '[]'); } catch { return []; } };
 // Posta nos status: 1º foto do cardápio do dia, 2º texto de encomendas, depois as imagens fixas (fidelidade)

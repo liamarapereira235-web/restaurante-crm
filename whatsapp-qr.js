@@ -167,12 +167,21 @@ async function sendImage(jid, localPath, caption = '') {
 
 // Posta uma foto no status do WhatsApp, visível para os contatos da lista
 // localPath = foto (ou null para status só de texto)
+// Aceita número, {phone} ou jid e devolve sempre "numero@s.whatsapp.net"
+function paraJids(list) {
+  const out = new Set();
+  for (const x of list || []) {
+    const p = String(typeof x === 'object' && x ? x.phone : x).split('@')[0].split(':')[0].replace(/\D/g, '');
+    if (/^\d{10,15}$/.test(p)) out.add(p + '@s.whatsapp.net');
+  }
+  return [...out];
+}
 async function postStatus(localPath, caption, jids) {
   ensure();
   const content = localPath ? { image: fs.readFileSync(localPath), caption } : { text: caption };
   // Sem o próprio número na lista: o WhatsApp já mostra o status no celular do restaurante (incluir duplicava)
   const meNum = (sock.user?.id || '').split(':')[0].split('@')[0];
-  const opts = { statusJidList: [...new Set(jids)].filter((j) => !j.startsWith(meNum + '@')), broadcast: true };
+  const opts = { statusJidList: paraJids(jids).filter((j) => !j.startsWith(meNum + '@')), broadcast: true };
   if (!localPath) { opts.backgroundColor = '#e8590c'; opts.font = 1; }
   const r = await sock.sendMessage('status@broadcast', content, opts);
   return r.key;
@@ -181,7 +190,7 @@ async function postStatus(localPath, caption, jids) {
 // Apaga um status já postado
 async function deleteStatus(key, jids) {
   ensure();
-  await sock.sendMessage('status@broadcast', { delete: key }, { statusJidList: [...new Set(jids)], broadcast: true });
+  await sock.sendMessage('status@broadcast', { delete: key }, { statusJidList: paraJids(jids), broadcast: true });
 }
 
 // Desconecta e apaga a sessão salva: o sistema gera um QR code novo em seguida
