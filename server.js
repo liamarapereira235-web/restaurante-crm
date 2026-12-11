@@ -421,7 +421,12 @@ function postarStatus(caption, force) {
     const erros = []; let ok = 0;
     for (const [file, cap, nome] of fila) {
       try {
-        const key = await wa.postStatus(file, cap, contacts); ok++;
+        // Se a lista grande (contatos do celular) falhar, tenta só com os clientes do CRM
+        const tenta = (lista) => Promise.race([wa.postStatus(file, cap, lista), new Promise((_, no) => setTimeout(() => no(new Error('WhatsApp demorou para responder')), 120000))]);
+        let key;
+        try { key = await tenta(contacts); }
+        catch (e1) { console.error('Status com todos falhou, tentando só clientes:', e1.message); key = await tenta(db.prepare('SELECT phone FROM contacts WHERE opt_out = 0').all().map((c) => c.phone)); }
+        ok++;
         // Guarda o identificador para poder apagar depois
         if (key) { const ks = statusKeys(); ks.push({ key, at: Date.now() }); saveStatusKeys(ks); }
       }
