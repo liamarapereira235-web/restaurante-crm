@@ -361,6 +361,7 @@ async function loadMenuPhoto() {
   const r = await api('/menu-photo');
   $('#mpPrev').innerHTML = r.url ? `<img src="${r.url}?${Date.now()}" style="width:100%;display:block">` : 'Sem foto';
   if (document.activeElement !== $('#mpText')) $('#mpText').value = r.text || '';
+  if (r.reading) $('#mpText').placeholder = '⏳ A Anni está lendo a foto...';
   esgList = r.esgotados || [];
   const itens = r.today ? [...new Set((r.text || '').split('\n').filter((l) => /^\s*[-•*]/.test(l)).map((l) => l.replace(/^\s*[-•*]\s*/, '').trim()).filter((l) => l && !/r\$|\[ileg|buffet/i.test(l)))] : [];
   $('#mpEsgBox').style.display = itens.length ? '' : 'none';
@@ -371,12 +372,16 @@ async function sendMenuPhoto() {
   $('#mpStatus').innerHTML = '⏳ Enviando e lendo a foto... (uns 10 segundos)';
   try {
     const r = await api('/menu-photo', { method: 'POST', body: { data: await readFile($('#mpFile')) } }); if (r.error) throw new Error(r.error);
-    toast(r.text ? '📷 Foto lida! Confira os preços abaixo' : '📷 Foto salva, mas não consegui ler: escreva os itens abaixo', !r.text);
-    if (r.status?.ok) { toast(`📢 Postando nos status automaticamente (${r.status.itens} status)`); watchStatus(); }
-    else if (r.status?.error) toast('Status não postado: ' + r.status.error, 1);
+    toast('📷 Foto salva! A Anni está lendo (até 1 minuto) e depois posta nos status');
   }
   catch (e) { toast(e.message, 1); }
   $('#mpFile').value = ''; loadMenuPhoto(); loadStatusExtras();
+  // Acompanha a leitura
+  for (let i = 0; i < 40; i++) {
+    await new Promise((ok) => setTimeout(ok, 3000));
+    const m = await api('/menu-photo').catch(() => ({}));
+    if (!m.reading) { loadMenuPhoto(); toast(m.text ? '✔ Foto lida! Confira os preços abaixo' : '⚠️ Não consegui ler a foto: escreva os itens abaixo e clique Salvar correção', !m.text); watchStatus(); break; }
+  }
 }
 let esgList = [];
 async function toggleEsg(t) {
