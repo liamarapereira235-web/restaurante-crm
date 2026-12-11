@@ -209,7 +209,12 @@ api.get('/migrate/db', (_req, res) => {
   db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
   res.download(tmp, 'data.db', () => fs.rmSync(tmp, { force: true }));
 });
-api.get('/instalador.zip', (_req, res) => res.download(path.join(__dirname, 'instalador-clara-pc.zip')));
+// No notebook o zip não vem junto: busca a versão mais nova no Railway
+api.get('/instalador.zip', (_req, res) => {
+  const f = path.join(__dirname, 'instalador-clara-pc.zip');
+  if (fs.existsSync(f)) return res.download(f);
+  res.redirect('https://restaurante-crm-production.up.railway.app/baixar-instalador');
+});
 api.get('/migrate/files', (_req, res) => res.json(fs.readdirSync(UPLOAD_DIR).filter((f) => fs.statSync(path.join(UPLOAD_DIR, f)).isFile())));
 api.post('/migrate/finish', async (_req, res) => {
   db.prepare("UPDATE settings SET value = '0' WHERE key = 'ai_global'").run();
@@ -536,6 +541,11 @@ api.put('/settings', (req, res) => {
   res.json({ ok: true });
 });
 
+// Download público do instalador (não tem senha nem dados dentro)
+app.get('/baixar-instalador', (_req, res) => {
+  const f = path.join(__dirname, 'instalador-clara-pc.zip');
+  if (fs.existsSync(f)) return res.download(f); res.sendStatus(404);
+});
 app.use('/api', api);
 
 const port = process.env.PORT || 3000;
