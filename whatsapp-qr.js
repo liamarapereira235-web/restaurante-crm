@@ -49,7 +49,7 @@ function extractText(msg) {
 async function start(authDir, onMessage) {
   B = B || (await import('@whiskeysockets/baileys'));
   lastDir = authDir;
-  agendaFile = require('path').join(authDir, '..', 'contatos-celular.json');
+  agendaFile = require('path').join(authDir, '..', 'contatos-agenda.json');
   try { for (const p of JSON.parse(fs.readFileSync(agendaFile, 'utf8'))) agenda.add(p); } catch {}
   const makeWASocket = B.makeWASocket || B.default;
   const { state: auth, saveCreds } = await B.useMultiFileAuthState(authDir);
@@ -92,7 +92,7 @@ async function start(authDir, onMessage) {
     for (const c of list || []) {
       const name = c.notify || c.verifiedName || c.name;
       const id = (c.id || '').endsWith('@lid') ? c.phoneNumber : c.id;
-      addAgenda(id);
+      if (c.name) addAgenda(id); // c.name = salvo na agenda do celular
       if (!name || !id || !id.endsWith('@s.whatsapp.net')) continue;
       onMessage({ nameUpdate: true, phone: id.split('@')[0].split(':')[0], name });
     }

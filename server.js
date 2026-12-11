@@ -399,7 +399,8 @@ let statusLog = { running: false, msg: '' };
 function statusContatos() {
   const sai = new Set(db.prepare('SELECT phone FROM contacts WHERE opt_out = 1').all().map((c) => c.phone));
   const crm = db.prepare('SELECT phone FROM contacts WHERE opt_out = 0').all().map((c) => c.phone);
-  return [...new Set([...crm, ...wa.contatosCelular()])].filter((p) => /^\d{10,15}$/.test(p) && !sai.has(p));
+  // Clientes do CRM primeiro; no máximo 1500 para o WhatsApp não travar o envio
+  return [...new Set([...crm, ...wa.contatosCelular()])].filter((p) => /^\d{10,15}$/.test(p) && !sai.has(p)).slice(0, 1500);
 }
 function postarStatus(caption, force) {
   const s = getSettings();
