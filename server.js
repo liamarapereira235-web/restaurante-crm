@@ -2,6 +2,8 @@
 process.on('unhandledRejection', (e) => console.error('Erro não tratado:', e?.message || e));
 process.on('uncaughtException', (e) => console.error('Exceção não tratada:', e?.message || e));
 require('dotenv').config();
+// Chaves coladas com espaço/aspas quebram a IA
+for (const k of ['ANTHROPIC_API_KEY', 'GROQ_API_KEY', 'ADMIN_PASSWORD']) if (process.env[k]) process.env[k] = process.env[k].trim().replace(/^["']|["']$/g, '');
 const express = require('express');
 const crypto = require('crypto');
 const path = require('path');
@@ -375,11 +377,11 @@ api.post('/menu-photo', (req, res) => {
   set.run('menu_photo_text', ''); set.run('marmita_esgotados', '');
   // A Anni lê a foto e transcreve os itens e preços
   // Responde na hora (a foto já está salva); a leitura e os status seguem em segundo plano
-  set.run('menu_photo_reading', '1');
+  set.run('menu_photo_reading', '1'); set.run('menu_photo_error', '');
   res.json({ ok: true, reading: true });
   const leitura = Promise.race([clara.lerFotoCardapio(file), new Promise((_, no) => setTimeout(() => no(new Error('demorou demais')), 90000))]);
   leitura.then((t) => { if (getSettings().menu_photo === file) set.run('menu_photo_text', t); })
-    .catch((e) => console.error('Erro ao ler foto do cardápio:', e.message))
+    .catch((e) => { console.error('Erro ao ler foto do cardápio:', e.message); set.run('menu_photo_error', String(e.message).slice(0, 300)); })
     .finally(() => { set.run('menu_photo_reading', ''); try { const r = postarStatus(undefined, true); if (r.error) console.log('Status:', r.error); } catch (e) { console.error('Erro status', e.message); } });
 });
 const extras = () => { try { return JSON.parse(getSettings().status_extras || '[]'); } catch { return []; } };
@@ -469,7 +471,7 @@ api.delete('/menu-photo', (_req, res) => {
   for (const f of tirar) fs.rmSync(path.join(UPLOAD_DIR, f), { force: true });
   res.json({ ok: true });
 });
-api.get('/menu-photo', (_req, res) => { const s = getSettings(); res.json({ url: s.menu_photo ? '/uploads/' + s.menu_photo : null, date: s.menu_photo_date || '', today: clara.fotoDeHoje(s), text: s.menu_photo_text || '', reading: s.menu_photo_reading === '1', esgotados: (() => { try { return JSON.parse(s.marmita_esgotados || '[]'); } catch { return []; } })() }); });
+api.get('/menu-photo', (_req, res) => { const s = getSettings(); res.json({ url: s.menu_photo ? '/uploads/' + s.menu_photo : null, date: s.menu_photo_date || '', today: clara.fotoDeHoje(s), text: s.menu_photo_text || '', reading: s.menu_photo_reading === '1', readError: s.menu_photo_error || '', esgotados: (() => { try { return JSON.parse(s.marmita_esgotados || '[]'); } catch { return []; } })() }); });
 
 // Impressão de pedidos
 const orderSql = `SELECT o.*, c.name, c.phone FROM orders o JOIN contacts c ON c.id = o.contact_id`;

@@ -52,13 +52,15 @@ Passo '3/6 Configurando as chaves'
 $envFile = Join-Path $Dest '.env'
 $senha = ''
 if (Test-Path $envFile) { $senha = ((Get-Content $envFile | Where-Object { $_ -like 'ADMIN_PASSWORD=*' }) -replace '^ADMIN_PASSWORD=', '') }
-if ((Test-Path $envFile) -and $senha) {
+$chaveIA = ''
+if (Test-Path $envFile) { $chaveIA = ((Get-Content $envFile | Where-Object { $_ -like 'ANTHROPIC_API_KEY=*' }) -replace '^ANTHROPIC_API_KEY=', '').Trim() }
+if ((Test-Path $envFile) -and $senha -and $chaveIA) {
   Write-Host 'Configuracao ja existe, mantendo as chaves.'
 } else {
   Write-Host 'Copie os valores do Railway: projeto > servico > aba Variables.'
   do { $senha = (Read-Host 'Senha do painel (ADMIN_PASSWORD) - obrigatoria').Trim() } while (-not $senha)
-  $claude = Read-Host 'Chave da IA (ANTHROPIC_API_KEY)'
-  $groq = Read-Host 'Chave do audio (GROQ_API_KEY) - se nao tiver, aperte Enter'
+  do { $claude = (Read-Host 'Chave da IA (ANTHROPIC_API_KEY, comeca com sk-ant) - obrigatoria').Trim() } while (-not $claude)
+  $groq = (Read-Host 'Chave do audio (GROQ_API_KEY) - se nao tiver, aperte Enter').Trim()
   $segredo = -join ((48..57) + (97..122) | Get-Random -Count 40 | ForEach-Object { [char]$_ })
   $linhas = @(
     "ADMIN_PASSWORD=$senha", "ANTHROPIC_API_KEY=$claude", "GROQ_API_KEY=$groq",

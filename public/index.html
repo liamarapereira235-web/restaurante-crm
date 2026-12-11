@@ -380,7 +380,7 @@ async function sendMenuPhoto() {
   for (let i = 0; i < 40; i++) {
     await new Promise((ok) => setTimeout(ok, 3000));
     const m = await api('/menu-photo').catch(() => ({}));
-    if (!m.reading) { loadMenuPhoto(); toast(m.text ? '✔ Foto lida! Confira os preços abaixo' : '⚠️ Não consegui ler a foto: escreva os itens abaixo e clique Salvar correção', !m.text); watchStatus(); break; }
+    if (!m.reading) { loadMenuPhoto(); toast(m.text ? '✔ Foto lida! Confira os preços abaixo' : '⚠️ Não consegui ler a foto. Motivo: ' + (m.readError || 'desconhecido'), !m.text); if (!m.text) alert('A Anni não conseguiu ler a foto.\n\nMotivo: ' + (m.readError || 'desconhecido') + '\n\nTire um print desta mensagem e mande para o Claude.'); watchStatus(); break; }
   }
 }
 let esgList = [];
