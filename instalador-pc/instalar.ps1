@@ -97,7 +97,7 @@ if (Test-Path $okFile) { Write-Host 'Os dados ja estao neste computador.' } else
 # 5) Liga sozinho com o Windows
 Passo '5/6 Configurando para ligar sozinho'
 $bat = Join-Path $Dest 'iniciar-clara.bat'
-[IO.File]::WriteAllLines($bat, @('@echo off', "cd /d `"$Dest`"", ':loop', 'node server.js >> clara.log 2>&1', 'timeout /t 5 /nobreak >nul', 'goto loop'))
+[IO.File]::WriteAllLines($bat, @('@echo off', "cd /d `"$Dest`"", ':loop', 'powershell -NoProfile -ExecutionPolicy Bypass -File atualizar.ps1 >> clara.log 2>&1', 'node server.js >> clara.log 2>&1', 'timeout /t 5 /nobreak >nul', 'goto loop'))
 $vbs = Join-Path ([Environment]::GetFolderPath('Startup')) 'clara-crm.vbs'
 [IO.File]::WriteAllLines($vbs, @('Set s = CreateObject("WScript.Shell")', "s.Run """"""$bat"""""", 0, False"))
 # Impressora: aponta o programa de impressao para este computador

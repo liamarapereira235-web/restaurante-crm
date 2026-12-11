@@ -2,7 +2,7 @@
 import zipfile, os
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 out = os.path.join(root, 'instalador-clara-pc.zip')
-files = ['server.js', 'clara.js', 'db.js', 'whatsapp.js', 'whatsapp-qr.js', 'whatsapp-meta.js', 'transcribe.js', 'seed-menu.js', 'print-agent.ps1', 'package.json', 'package-lock.json']
+files = ['server.js', 'clara.js', 'db.js', 'whatsapp.js', 'whatsapp-qr.js', 'whatsapp-meta.js', 'transcribe.js', 'seed-menu.js', 'print-agent.ps1', 'atualizar.ps1', 'package.json', 'package-lock.json']
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
     for f in ['instalar.bat', 'instalar.ps1']:
         z.write(os.path.join(root, 'instalador-pc', f), 'ClaraCRM-instalador/' + f)

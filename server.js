@@ -1,4 +1,11 @@
 // Nunca deixar o sistema cair por um erro inesperado: registra e continua rodando
+// No notebook: toda madrugada (3h30) desliga e o iniciar-clara.bat atualiza pelo GitHub e liga de novo
+if (process.platform === 'win32' && require('fs').existsSync(require('path').join(__dirname, 'atualizar.ps1'))) {
+  setInterval(() => {
+    const h = new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+    if (h === '03:30') { console.log('Reiniciando para atualizar'); setTimeout(() => process.exit(0), 61000); }
+  }, 60000);
+}
 process.on('unhandledRejection', (e) => console.error('Erro não tratado:', e?.message || e));
 process.on('uncaughtException', (e) => console.error('Exceção não tratada:', e?.message || e));
 require('dotenv').config();
