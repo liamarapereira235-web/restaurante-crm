@@ -78,7 +78,7 @@ async function runClara(contactId) {
   } catch (e) {
     console.error('Erro na Anni:', e.message);
     addMessage(contactId, 'out', 'sistema', `Erro da IA: ${e.message}`);
-    db.prepare(`UPDATE contacts SET status = 'esperando', ai_enabled = 0, alert_at = datetime('now') WHERE id = ?`).run(contactId);
+    db.prepare(`UPDATE contacts SET status = 'esperando', ai_enabled = 0, alert_at = datetime('now'), alert_msg = NULL WHERE id = ?`).run(contactId);
     await sendToContact(contact, 'Só um instante, já vou te atender! 😊', 'clara');
   } finally {
     busy.delete(contactId);
@@ -243,12 +243,14 @@ api.post('/conversations/:id/send', async (req, res) => {
 
 // Clientes esperando uma pessoa (Anni transferiu / pediu atendente)
 // Só toca para quem pediu nos últimos 20 min e ainda não foi respondido por ninguém
-api.get('/alerts', (_req, res) => res.json(db.prepare("SELECT id, name, phone FROM contacts WHERE alert_at IS NOT NULL AND alert_at >= datetime('now', '-20 minutes') AND ai_enabled = 0 AND last_message_at IS NOT NULL").all()));
+api.get('/alerts', (_req, res) => res.json(db.prepare("SELECT id, name, phone, alert_msg FROM contacts WHERE alert_at IS NOT NULL AND alert_at >= datetime('now', '-20 minutes') AND (ai_enabled = 0 OR alert_msg IS NOT NULL) AND last_message_at IS NOT NULL").all()));
+// Abriu a conversa: o aviso de pedido corrigido foi visto
+api.post('/alerts/:id/ack', (req, res) => { db.prepare('UPDATE contacts SET alert_at = NULL, alert_msg = NULL WHERE id = ? AND alert_msg IS NOT NULL').run(req.params.id); res.json({ ok: true }); });
 api.patch('/conversations/:id', async (req, res) => {
   const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(req.params.id);
   if (!contact) return res.sendStatus(404);
   const { status, ai_enabled, stage, name } = req.body;
-  db.prepare('UPDATE contacts SET alert_at = NULL WHERE id = ?').run(contact.id); // qualquer ação na conversa para o alarme
+  db.prepare('UPDATE contacts SET alert_at = NULL, alert_msg = NULL WHERE id = ?').run(contact.id); // qualquer ação na conversa para o alarme
   if (status) db.prepare('UPDATE contacts SET status = ? WHERE id = ?').run(status, contact.id);
   if (ai_enabled !== undefined) db.prepare('UPDATE contacts SET ai_enabled = ? WHERE id = ?').run(ai_enabled ? 1 : 0, contact.id);
   if (name !== undefined) db.prepare('UPDATE contacts SET name = ? WHERE id = ?').run(name, contact.id);
@@ -272,7 +274,7 @@ api.post('/simulate', (req, res) => {
 // Limpar conversas (todo dia às 4h de Brasília e pelo botão). Contatos e pedidos ficam guardados.
 function limparMensagens() {
   db.exec(`DELETE FROM messages;
-    UPDATE contacts SET last_message_at = NULL, unread = 0, status = 'entrada', stage = 'em_atendimento', ai_enabled = 1, alert_at = NULL;`);
+    UPDATE contacts SET last_message_at = NULL, unread = 0, status = 'entrada', stage = 'em_atendimento', ai_enabled = 1, alert_at = NULL, alert_msg = NULL;`);
   console.log('Conversas limpas');
 }
 api.post('/clear-messages', (_req, res) => { limparMensagens(); res.json({ ok: true }); });
@@ -302,7 +304,7 @@ setInterval(() => {
   const s = getSettings();
   if (!s.menu_photo || !s.menu_photo_date) return;
   if (s.menu_photo_date === new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })) return;
-  db.prepare("UPDATE settings SET value = '' WHERE key IN ('menu_photo', 'menu_photo_date', 'menu_photo_text')").run();
+  db.prepare("UPDATE settings SET value = '' WHERE key IN ('menu_photo', 'menu_photo_date', 'menu_photo_text', 'marmita_esgotados')").run();
   console.log('Cardápio do dia anterior removido');
 }, 60000);
 
@@ -365,7 +367,7 @@ api.post('/menu-photo', (req, res) => {
   const set = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
   set.run('menu_photo', file);
   set.run('menu_photo_date', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }));
-  set.run('menu_photo_text', '');
+  set.run('menu_photo_text', ''); set.run('marmita_esgotados', '');
   // A Anni lê a foto e transcreve os itens e preços
   clara.lerFotoCardapio(file)
     .then((t) => { set.run('menu_photo_text', t); res.json({ ok: true, text: t, status: postarStatus(undefined, true) }); })
@@ -375,6 +377,12 @@ const extras = () => { try { return JSON.parse(getSettings().status_extras || '[
 // Posta nos status: 1º foto do cardápio do dia, 2º texto de encomendas, depois as imagens fixas (fidelidade)
 let statusLog = { running: false, msg: '' };
 // Posta nos status: 1º cardápio do dia, 2º texto de encomendas, 3º imagens fixas. Roda em segundo plano.
+// Quem recebe os status: clientes do CRM + todos os contatos do WhatsApp do celular (menos quem pediu para sair)
+function statusContatos() {
+  const sai = new Set(db.prepare('SELECT phone FROM contacts WHERE opt_out = 1').all().map((c) => c.phone));
+  const crm = db.prepare('SELECT phone FROM contacts WHERE opt_out = 0').all().map((c) => c.phone);
+  return [...new Set([...crm, ...wa.contatosCelular()])].filter((p) => /^\d{10,15}$/.test(p) && !sai.has(p));
+}
 function postarStatus(caption, force) {
   const s = getSettings();
   if (!s.menu_photo) return { error: 'Coloque a foto do cardápio primeiro' };
@@ -386,7 +394,7 @@ function postarStatus(caption, force) {
   const up = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
   up.run('status_last_photo', s.menu_photo); up.run('status_last_at', String(Date.now()));
   // Status precisa do número de telefone de cada contato (não do identificador interno)
-  const contacts = db.prepare('SELECT phone FROM contacts WHERE opt_out = 0').all().filter((c) => /^\d{10,15}$/.test(c.phone));
+  const contacts = statusContatos();
   const fila = [[path.join(UPLOAD_DIR, s.menu_photo), String(caption ?? s.status_caption ?? ''), 'cardápio']];
   if (s.status_text?.trim()) fila.push([null, s.status_text.trim(), 'texto de encomendas']);
   for (const f of extras()) if (fs.existsSync(path.join(UPLOAD_DIR, f))) fila.push([path.join(UPLOAD_DIR, f), '', f.replace(/^status-|\.\w+$/g, '')]);
@@ -413,7 +421,7 @@ function saveStatusKeys(ks) { db.prepare("INSERT OR REPLACE INTO settings (key, 
 api.post('/status/clear', async (_req, res) => {
   if (wa.status().status !== 'conectado') return res.json({ error: 'WhatsApp desconectado.' });
   const ks = statusKeys();
-  const contacts = db.prepare('SELECT phone FROM contacts WHERE opt_out = 0').all().filter((c) => /^\d{10,15}$/.test(c.phone));
+  const contacts = statusContatos();
   let ok = 0; const falhas = [];
   for (const k of ks) {
     try { await wa.deleteStatus(k.key, contacts); ok++; } catch (e) { falhas.push(k); console.error('Erro ao apagar status', e.message); }
@@ -440,9 +448,10 @@ api.delete('/status-extras/:file', (req, res) => {
   fs.rmSync(path.join(UPLOAD_DIR, f), { force: true });
   res.json({ ok: true });
 });
+api.put('/menu-esgotados', (req, res) => { db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('marmita_esgotados', ?)").run(JSON.stringify((req.body.list || []).map(String))); res.json({ ok: true }); });
 api.put('/menu-photo-text', (req, res) => { db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('menu_photo_text', ?)").run(String(req.body.text || '')); res.json({ ok: true }); });
 api.delete('/menu-photo', (_req, res) => {
-  db.prepare("UPDATE settings SET value = '' WHERE key IN ('menu_photo', 'menu_photo_date', 'menu_photo_text')").run();
+  db.prepare("UPDATE settings SET value = '' WHERE key IN ('menu_photo', 'menu_photo_date', 'menu_photo_text', 'marmita_esgotados')").run();
   // Também tira das imagens do status as que foram adicionadas hoje (ex.: cópia do cardápio)
   const dia = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const hoje = dia(Date.now());
@@ -451,7 +460,7 @@ api.delete('/menu-photo', (_req, res) => {
   for (const f of tirar) fs.rmSync(path.join(UPLOAD_DIR, f), { force: true });
   res.json({ ok: true });
 });
-api.get('/menu-photo', (_req, res) => { const s = getSettings(); res.json({ url: s.menu_photo ? '/uploads/' + s.menu_photo : null, date: s.menu_photo_date || '', today: clara.fotoDeHoje(s), text: s.menu_photo_text || '' }); });
+api.get('/menu-photo', (_req, res) => { const s = getSettings(); res.json({ url: s.menu_photo ? '/uploads/' + s.menu_photo : null, date: s.menu_photo_date || '', today: clara.fotoDeHoje(s), text: s.menu_photo_text || '', esgotados: (() => { try { return JSON.parse(s.marmita_esgotados || '[]'); } catch { return []; } })() }); });
 
 // Impressão de pedidos
 const orderSql = `SELECT o.*, c.name, c.phone FROM orders o JOIN contacts c ON c.id = o.contact_id`;

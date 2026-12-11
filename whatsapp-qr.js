@@ -10,6 +10,17 @@ const sentIds = new Set();
 let sock = null;
 let B = null;
 let lastDir = null;
+// Todos os contatos do celular (para os status chegarem em todo mundo), guardados num arquivo
+let agenda = new Set(), agendaFile = null, agendaTimer = null;
+function addAgenda(id) {
+  if (!id || !id.endsWith('@s.whatsapp.net')) return;
+  const p = id.split('@')[0].split(':')[0];
+  if (!/^\d{10,15}$/.test(p) || agenda.has(p)) return;
+  agenda.add(p);
+  clearTimeout(agendaTimer);
+  agendaTimer = setTimeout(() => { try { fs.writeFileSync(agendaFile, JSON.stringify([...agenda])); } catch {} }, 3000);
+}
+function contatosCelular() { return [...agenda]; }
 
 function unwrap(msg) {
   return msg?.ephemeralMessage?.message || msg?.viewOnceMessage?.message || msg?.viewOnceMessageV2?.message || msg?.documentWithCaptionMessage?.message || msg;
@@ -38,6 +49,8 @@ function extractText(msg) {
 async function start(authDir, onMessage) {
   B = B || (await import('@whiskeysockets/baileys'));
   lastDir = authDir;
+  agendaFile = require('path').join(authDir, '..', 'contatos-celular.json');
+  try { for (const p of JSON.parse(fs.readFileSync(agendaFile, 'utf8'))) agenda.add(p); } catch {}
   const makeWASocket = B.makeWASocket || B.default;
   const { state: auth, saveCreds } = await B.useMultiFileAuthState(authDir);
   let version;
@@ -79,12 +92,14 @@ async function start(authDir, onMessage) {
     for (const c of list || []) {
       const name = c.notify || c.verifiedName || c.name;
       const id = (c.id || '').endsWith('@lid') ? c.phoneNumber : c.id;
+      addAgenda(id);
       if (!name || !id || !id.endsWith('@s.whatsapp.net')) continue;
       onMessage({ nameUpdate: true, phone: id.split('@')[0].split(':')[0], name });
     }
   };
   sock.ev.on('contacts.upsert', onContacts);
   sock.ev.on('contacts.update', onContacts);
+  sock.ev.on('messaging-history.set', ({ contacts }) => onContacts(contacts));
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
@@ -192,4 +207,4 @@ async function pairCode(phone) {
 // Mostra "digitando..." para o cliente enquanto a Anni pensa
 function typing(jid) { if (sock && state.status === 'conectado') sock.sendPresenceUpdate('composing', jid).catch(() => {}); }
 
-module.exports = { deleteStatus, postStatus, typing, start, sendText, sendImage, logout, pairCode, state };
+module.exports = { contatosCelular, deleteStatus, postStatus, typing, start, sendText, sendImage, logout, pairCode, state };

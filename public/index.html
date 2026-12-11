@@ -136,7 +136,9 @@ main{padding:16px}#conv{flex-direction:column;height:auto}#convList{width:auto;m
         <label>O que a Anni leu da foto (confira os preços e corrija se precisar)</label>
         <textarea id="mpText" rows="8" placeholder="Coloque a foto acima e a Anni preenche aqui sozinha"></textarea>
         <button class="sec" style="margin-top:8px" onclick="saveMenuText()">Salvar correção</button>
-        <button class="ghost" onclick="delMenuPhoto()">Remover foto</button></div>
+        <button class="ghost" onclick="delMenuPhoto()">Remover foto</button>
+        <div id="mpEsgBox" style="margin-top:14px;display:none"><label>🚫 Acabou alguma coisa? Toque para marcar (a Anni para de oferecer). Volta tudo à meia-noite.</label>
+          <div id="mpEsg" class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"></div></div></div>
     </div></div>
   <div class="card" style="margin-bottom:16px"><h3>📢 Status do WhatsApp</h3>
     <p class="muted" style="margin-top:-6px">É automático: ao colocar a foto do cardápio lá em cima, o sistema posta nos status nesta ordem 👇 (o cardápio entra sozinho, não adicione ele aqui).</p>
@@ -292,6 +294,7 @@ async function loadConvs() {
 let lastSig = '', lastId = 0;
 async function openConv(id) {
   const first = cur !== id || !$('#msgs'); cur = id;
+  if (first && alertMsg.has(id)) { alertMsg.delete(id); api('/alerts/' + id + '/ack', { method: 'POST' }).then(checkAlerts); }
   const { contact: c, messages, orders } = await api('/conversations/' + id);
   if (cur !== id) return;
   if (first) {
@@ -358,6 +361,10 @@ async function loadMenuPhoto() {
   const r = await api('/menu-photo');
   $('#mpPrev').innerHTML = r.url ? `<img src="${r.url}?${Date.now()}" style="width:100%;display:block">` : 'Sem foto';
   if (document.activeElement !== $('#mpText')) $('#mpText').value = r.text || '';
+  esgList = r.esgotados || [];
+  const itens = r.today ? [...new Set((r.text || '').split('\n').filter((l) => /^\s*[-•*]/.test(l)).map((l) => l.replace(/^\s*[-•*]\s*/, '').trim()).filter((l) => l && !/r\$|\[ileg|buffet/i.test(l)))] : [];
+  $('#mpEsgBox').style.display = itens.length ? '' : 'none';
+  $('#mpEsg').innerHTML = itens.map((t) => `<button class="${esgList.includes(t) ? '' : 'sec'}" style="padding:5px 10px" onclick='toggleEsg(${JSON.stringify(t).replace(/'/g, '&#39;')})'>${esgList.includes(t) ? '🚫 ' : ''}${esc(t)}</button>`).join('');
   $('#mpStatus').innerHTML = !r.url ? '<span class="badge">🍢 Sem foto</span> Hoje a Anni atende como dia <b>só de assados</b>.' : r.today ? '<span class="badge on">✔ Dia de marmita</span> A Anni está usando esta foto.' : `<span class="badge off">Foto antiga (${esc(r.date)})</span> Hoje conta como dia <b>só de assados</b>. Se for dia de marmita, coloque a foto de hoje.`;
 }
 async function sendMenuPhoto() {
@@ -370,6 +377,12 @@ async function sendMenuPhoto() {
   }
   catch (e) { toast(e.message, 1); }
   $('#mpFile').value = ''; loadMenuPhoto(); loadStatusExtras();
+}
+let esgList = [];
+async function toggleEsg(t) {
+  esgList = esgList.includes(t) ? esgList.filter((x) => x !== t) : [...esgList, t];
+  await api('/menu-esgotados', { method: 'PUT', body: { list: esgList } });
+  toast(esgList.includes(t) ? `🚫 ${t}: acabou (a Anni não oferece mais hoje)` : `✔ ${t}: voltou`); loadMenuPhoto();
 }
 async function saveMenuText() { await api('/menu-photo-text', { method: 'PUT', body: { text: $('#mpText').value } }); toast('✔ Cardápio de hoje salvo'); }
 async function loadStatusExtras() {
@@ -550,16 +563,18 @@ function beep() {
     });
   } catch {}
 }
+let alertMsg = new Set();
 async function checkAlerts() {
   const list = await api('/alerts').catch(() => []);
   if (!Array.isArray(list)) return;
   const novos = list.filter((c) => !alertSeen.has(c.id));
   alertSeen = new Set(list.map((c) => c.id));
+  alertMsg = new Set(list.filter((c) => c.alert_msg).map((c) => c.id));
   document.title = list.length ? `🔔 (${list.length}) Cliente esperando atendente` : 'CRM do Restaurante';
   // Toca na hora quando chega um novo e repete a cada 30s enquanto ninguém assumir
   if (novos.length || (list.length && Date.now() - lastBeep > 30000)) {
     beep(); lastBeep = Date.now();
-    if (novos.length) toast(`🔔 ${novos.map((c) => c.name || '+' + c.phone).join(', ')} quer falar com um atendente`, 1);
+    for (const c of novos) toast(c.alert_msg ? `${c.alert_msg} (${c.name || '+' + c.phone})` : `🔔 ${c.name || '+' + c.phone} quer falar com um atendente`, 1);
   }
 }
 async function init() {

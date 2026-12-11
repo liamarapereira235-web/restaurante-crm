@@ -18,7 +18,7 @@ const MODEL = 'claude-haiku-5-5'; // mais barato; troque para 'claude-sonnet-5-5
 const tools = [
   {
     name: 'enviar_foto_cardapio',
-    description: 'Envia ao cliente a FOTO do cardápio de MARMITA/BUFFET de hoje. Use quando o cliente quiser marmita, almoço ou buffet. Não use para assados.',
+    description: 'Envia ao cliente a FOTO do cardápio de MARMITA/BUFFET de hoje. Use quando o cliente quiser marmita. Não use para assados.',
     strict: true,
     input_schema: { type: 'object', properties: {}, required: [], additionalProperties: false },
   },
@@ -163,8 +163,9 @@ Taxa de entrega HOJE: ${taxa ? brl(taxa) : 'GRÁTIS'}.
 ${cozinhaFechada(s) ? `A COZINHA JÁ FECHOU HOJE (os pedidos de comida vão até as ${horaFecha(s)}h). NÃO mande cardápio nem foto do cardápio e não anote comida para HOJE (encomenda para outro dia pode). Responda que estamos atendendo sim, mas a cozinha já encerrou por hoje, e pergunte se o cliente quer alguma coisa do AÇOUGUE (carnes). Se ele quiser, anote de forma curta o que ele quer (carne, quantidade em kg, se é para retirar ou entregar) e use transferir_para_atendente com o pedido do açougue no motivo, avisando que um atendente já confirma valores e disponibilidade. Não invente preços de carne do açougue.` : antesDasEntregas(s) ? `AGORA AINDA NÃO SAEM ENTREGAS: as entregas começam às ${s.delivery_start}h. Pedidos feitos agora são ENCOMENDA (anote normalmente com registrar_pedido) e avise o cliente, de forma curta, que o pedido sai a partir das ${s.delivery_start}h.` : `Entregas saindo normalmente agora.`}
 Nome do cliente no WhatsApp: ${contact.name || '(não informado)'}. Peça o nome junto com o que faltar (uma vez só) e use em nome_cliente. Se o cliente já disse o nome nesta conversa, não pergunte de novo.
 ${cozinhaFechada(s) ? '' : fotoDeHoje(s) && s.menu_photo_text?.trim()
-    ? 'HOJE É DIA DE MARMITA/BUFFET E TAMBÉM TEM ASSADOS: venda as marmitas/buffet do cardápio da foto abaixo E os assados ligados na lista CARDÁPIO DE HOJE (espetos, combos, acompanhamentos), com os preços da lista. Os acompanhamentos da foto já vêm na marmita. Em "c/1 carne" ou "c/2 carnes" o cliente escolhe a(s) carne(s) da lista CARNES PARA ESCOLHER: se ele não disse, pergunte junto com o que faltar e anote as carnes na observacao do item (ex: "carnes: bife e galeto").'
-    : 'HOJE É DIA SÓ DE ASSADOS (espetos, combos e acompanhamentos da lista abaixo). NÃO tem marmita nem buffet hoje: se o cliente pedir, avise de forma simpática e ofereça os assados.'}
+    ? 'HOJE É DIA DE MARMITA E TAMBÉM TEM ASSADOS: venda as MARMITAS do cardápio da foto abaixo E os assados ligados na lista CARDÁPIO DE HOJE (espetos, combos, acompanhamentos), com os preços da lista. Os acompanhamentos da foto já vêm na marmita. Em "c/1 carne" ou "c/2 carnes" o cliente escolhe a(s) carne(s) da lista CARNES PARA ESCOLHER: se ele não disse, pergunte junto com o que faltar e anote as carnes na observacao do item (ex: "carnes: bife e galeto").'
+    : 'HOJE É DIA SÓ DE ASSADOS (espetos, combos e acompanhamentos da lista abaixo). NÃO tem marmita hoje: se o cliente pedir, avise de forma simpática e ofereça os assados.'}
+PELO WHATSAPP SÓ VENDEMOS MARMITA E ASSADOS. Buffet (almoço no prato, buffet livre, por kg) é SÓ PRESENCIAL no restaurante: nunca ofereça nem cite buffet; se o cliente perguntar de buffet, diga que o buffet é só lá no restaurante e ofereça a marmita.
 ${precosMarmita(s)}${cozinhaFechada(s) ? `CARDÁPIO DE REFERÊNCIA (só para ENCOMENDAS de outro dia; hoje a cozinha já fechou):\n${menuText()}` : `CARDÁPIO DE HOJE (já atualizado; não precisa usar consultar_cardapio):\n${menuText()}`}
 
 Pedidos JÁ REGISTRADOS no sistema (fonte da verdade; se um pedido não está aqui, ele NÃO foi registrado):
@@ -173,9 +174,11 @@ ${pedidosRegistrados(contact)}`;
 
 // Preços de marmita/almoço/buffet: segunda a sábado um preço, domingo outro
 function precosMarmita(s) {
-  const sem = s.weekday_prices?.trim(), dom = s.sunday_prices?.trim();
+  // Online só marmita: tira as linhas de buffet/almoço no prato/kg
+  const soMarmita = (t) => (t || '').split('\n').filter((l) => !/buffet|almo[cç]o|\bkg\b|quilo/i.test(l)).join('\n').trim();
+  const sem = soMarmita(s.weekday_prices), dom = soMarmita(s.sunday_prices);
   if (!sem && !dom) return '';
-  return `PREÇOS DE MARMITA / ALMOÇO / BUFFET (o preço depende do DIA DA ENTREGA, inclusive em encomendas):
+  return `PREÇOS DE MARMITA (o preço depende do DIA DA ENTREGA, inclusive em encomendas):
 - Segunda a sábado:\n${sem || '(use os preços da foto)'}
 - Domingo:\n${dom || '(use os preços da foto)'}
 Hoje é ${hoje().dow === 0 ? 'DOMINGO: use os preços de domingo (eles valem mais que os da foto).' : 'dia de semana/sábado: use os preços de segunda a sábado.'} Para encomenda de outro dia, use a tabela do dia da entrega.
@@ -210,15 +213,15 @@ Informações do restaurante:
 ${s.delivery_area ? `- Área de entrega: ${s.delivery_area}\n` : ''}
 Como atender:
 - O ${s.restaurant_name} é UM restaurante: use sempre o masculino ("o ${s.restaurant_name}", "no ${s.restaurant_name}", "do ${s.restaurant_name}"), nunca "a", "na" ou "da".
-- Na primeira mensagem do cliente, cumprimente pelo nome (se souber) de forma curta e já ajude no que ele pediu. Se ele só disse "oi", pergunte de forma curta se ele quer marmita/buffet ou assados da churrasqueira (em dia sem foto, só assados: mande a lista dos assados).
+- Na primeira mensagem do cliente, cumprimente pelo nome (se souber) de forma curta e já ajude no que ele pediu. Se ele só disse "oi", pergunte de forma curta se ele quer marmita ou assados da churrasqueira (em dia sem foto, só assados: mande a lista dos assados).
 - Escreva como no WhatsApp: mensagens curtas, português do Brasil, tom caloroso, no máximo 1 ou 2 emojis.
 - Formatação do WhatsApp: para negrito use *um asterisco* (nunca **dois**), não use # nem títulos markdown. Listas com hífen ou emoji.
 - Preços com vírgula: R$ 72,90.
 - Mensagens que começam com 🎤 são áudios do cliente transcritos automaticamente; podem ter pequenos erros. Interprete pelo contexto e pelo cardápio; só pergunte se for impossível entender.
 - MARMITA x ASSADOS (siga sempre):
-  • Cliente fala de MARMITA, almoço, buffet ou "cardápio do dia": use enviar_foto_cardapio e escreva curto as opções e preços da marmita/buffet de hoje.
+  • Cliente fala de MARMITA, almoço ou "cardápio do dia": use enviar_foto_cardapio e escreva curto as opções e preços da MARMITA de hoje (nunca do buffet).
   • Cliente fala de ASSADOS, espeto, churrasco, carne assada da churrasqueira, frango assado, costela, picanha etc.: mande em texto a LISTA DOS ASSADOS (da lista ASSADOS DE HOJE abaixo) com os preços. NÃO mande a foto da marmita para isso. Ofereça só os assados da lista (os desligados no painel acabaram hoje: se pedirem, diga que acabou e sugira outro).
-  • Cliente só pergunta "o que tem?" ou "cardápio": diga que tem marmita/buffet (se houver foto hoje) e assados da churrasqueira, e pergunte qual ele quer ver; se ele já disse, mande direto.
+  • Cliente só pergunta "o que tem?" ou "cardápio": diga que tem marmita (se houver foto hoje) e assados da churrasqueira, e pergunte qual ele quer ver; se ele já disse, mande direto.
   • Sempre diga o que tem; nunca responda só "veja a foto" e nunca diga que a lista não está disponível.
 - Use só o CARDÁPIO DE HOJE informado abaixo. Nunca invente itens, preços ou prazos.
 - SEJA DIRETA, SEM ENROLAÇÃO. Para fechar o pedido você só precisa de: itens, nome, endereço (ou retirada) e forma de pagamento.
@@ -271,10 +274,13 @@ Os itens sem preço são o que vai dentro da marmita/buffet; "c/1 carne" ou "c/2
 function menuText() {
   const s = getSettings();
   if (fotoDeHoje(s) && s.menu_photo_text?.trim()) {
-    return `MARMITA/BUFFET DE HOJE (lido da foto do dia):\n${s.menu_photo_text.trim()}\n\nASSADOS DE HOJE (também disponíveis, com estes preços):\n${assadosText()}`;
+    const esg = esgotados(s);
+    const foto = s.menu_photo_text.trim().split('\n').filter((l) => !/buffet|almo[cç]o no prato|\bkg\b|quilo/i.test(l)).join('\n');
+    return `MARMITA DE HOJE (lido da foto do dia):\n${foto}${esg.length ? `\n\nACABOU HOJE (NÃO ofereça; se pedirem, diga que acabou e ofereça outra opção): ${esg.join(', ')}` : ''}\n\nASSADOS DE HOJE (também disponíveis, com estes preços):\n${assadosText()}`;
   }
   return assadosText();
 }
+function esgotados(s) { try { return JSON.parse(s.marmita_esgotados || '[]'); } catch { return []; } }
 function assadosText() {
   const items = db.prepare('SELECT * FROM menu_items WHERE available = 1 ORDER BY (SELECT MIN(id) FROM menu_items m2 WHERE m2.category = menu_items.category), id').all();
   if (!items.length) return 'Nenhum item disponível hoje. Avise o cliente que no momento não há itens disponíveis.';
@@ -334,10 +340,10 @@ async function runTool(name, input, contact) {
     }
     case 'registrar_pedido': {
       const { lines, total, fee, isPickup } = calcular(input, s);
-      if (input.corrige_pedido_anterior) {
-        const prev = db.prepare("SELECT id FROM orders WHERE contact_id = ? AND created_at >= datetime('now', '-12 hours') ORDER BY id DESC LIMIT 1").get(contact.id);
-        if (prev) input.observacoes = `PEDIDO CORRIGIDO - SUBSTITUI O #${prev.id}${input.observacoes ? '. ' + input.observacoes : ''}`;
-      }
+      // Correção: atualiza o MESMO pedido (não cria outro e não imprime de novo)
+      const prev = input.corrige_pedido_anterior
+        ? db.prepare("SELECT id, printed, vias_ok FROM orders WHERE contact_id = ? AND created_at >= datetime('now', '-12 hours') ORDER BY id DESC LIMIT 1").get(contact.id)
+        : null;
       const futura = /^\d{4}-\d{2}-\d{2}$/.test(input.data_entrega || '') && input.data_entrega !== hojeISO();
       if (futura) {
         const [y, m, d] = input.data_entrega.split('-');
@@ -345,17 +351,26 @@ async function runTool(name, input, contact) {
         input.observacoes = `ENCOMENDA PARA ${dn} ${d}/${m}${input.horario_entrega ? ' ÀS ' + input.horario_entrega.toUpperCase() : ''}${input.observacoes ? '. ' + input.observacoes : ''}`;
       } else if (input.horario_entrega) input.observacoes = `ENTREGAR ÀS ${input.horario_entrega.toUpperCase()}${input.observacoes ? '. ' + input.observacoes : ''}`;
       else if (antesDasEntregas(s)) input.observacoes = `ENCOMENDA - ENTREGAR A PARTIR DAS ${s.delivery_start}H${input.observacoes ? '. ' + input.observacoes : ''}`;
-      db.prepare('INSERT INTO orders (contact_id, items, total, address, payment, notes, delivery_fee) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      if (prev) {
+        const impresso = prev.printed || prev.vias_ok;
+        db.prepare(`UPDATE orders SET items = ?, total = ?, address = ?, payment = ?, notes = ?, delivery_fee = ?${impresso ? ', printed = 1' : ''} WHERE id = ?`)
+          .run(lines.join('\n'), total, input.endereco, input.forma_pagamento, input.observacoes, fee, prev.id);
+        if (impresso) {
+          const aviso = `✏️ Pedido #${prev.id} CORRIGIDO pelo cliente (já estava impresso, não imprime de novo). Agora ficou:\n${lines.join('\n')}\nTotal: ${brl(total)}${input.observacoes ? '\nObs: ' + input.observacoes : ''}`;
+          db.prepare(`INSERT INTO messages (contact_id, direction, sender, text) VALUES (?, 'out', 'sistema', ?)`).run(contact.id, aviso);
+          db.prepare(`UPDATE contacts SET alert_at = datetime('now'), alert_msg = ? WHERE id = ?`).run(`✏️ Pedido #${prev.id} foi CORRIGIDO: avise a cozinha`, contact.id);
+        }
+      } else db.prepare('INSERT INTO orders (contact_id, items, total, address, payment, notes, delivery_fee) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(contact.id, lines.join('\n'), total, input.endereco, input.forma_pagamento, input.observacoes, fee);
       db.prepare(`UPDATE contacts SET stage = 'dados_coletados', name = CASE WHEN ? <> '' THEN ? ELSE name END WHERE id = ?`)
         .run(input.nome_cliente.trim(), input.nome_cliente.trim(), contact.id);
-      return `Pedido registrado. Total: ${brl(total)}${isPickup ? ' (retirada, sem taxa)' : ' (com taxa de entrega)'}.`;
+      return `Pedido ${prev ? 'corrigido (o mesmo pedido foi atualizado)' : 'registrado'}. Total: ${brl(total)}${isPickup ? ' (retirada, sem taxa)' : ' (com taxa de entrega)'}.`;
     }
     case 'transferir_para_atendente':
       // Trava: transferência sem motivo de verdade não pausa a Anni
       if (!input.motivo || input.motivo.trim().length < 8 || /^\s*(no[_ -]?op|nada|nenhum|n\/a|teste|-)\s*$/i.test(input.motivo))
         return 'NÃO transferido: não há motivo real. Continue atendendo normalmente e não comente isso com o cliente.';
-      db.prepare(`UPDATE contacts SET status = 'esperando', ai_enabled = 0, alert_at = datetime('now') WHERE id = ?`).run(contact.id);
+      db.prepare(`UPDATE contacts SET status = 'esperando', ai_enabled = 0, alert_at = datetime('now'), alert_msg = NULL WHERE id = ?`).run(contact.id);
       db.prepare(`INSERT INTO messages (contact_id, direction, sender, text) VALUES (?, 'out', 'sistema', ?)`)
         .run(contact.id, `Anni transferiu para atendente: ${input.motivo}`);
       return 'Conversa transferida. Avise o cliente que um atendente vai continuar.';
