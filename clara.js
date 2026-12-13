@@ -287,25 +287,25 @@ function assadosText() {
   let cat = null, out = '';
   for (const i of items) {
     if (i.category !== cat) { cat = i.category; out += `\n${cat}:\n`; }
-    const meio = i.category === 'Espetos' ? ` | meio espeto: R$ ${(i.price / 2).toFixed(2).replace('.', ',')}` : '';
+    const meio = i.category === 'Espetos' && i.half_price ? ` | meio espeto: R$ ${i.half_price.toFixed(2).replace('.', ',')}` : '';
     out += `- ${i.name}: R$ ${i.price.toFixed(2).replace('.', ',')}${meio}${i.description && !/^espeto( inteiro)?$/i.test(i.description) ? ` (${i.description})` : ''}\n`;
   }
-  if (items.some((i) => i.category === 'Espetos')) out += '\nOs ESPETOS também são vendidos como MEIO ESPETO, sempre pela metade do preço do inteiro. No pedido, registre como "Meio espeto de <nome do espeto>".';
+  if (items.some((i) => i.category === 'Espetos' && i.half_price)) out += '\nMEIO ESPETO: só os espetos que têm "meio espeto" na lista acima, com o preço exato que está ali (NÃO é a metade do inteiro). Espeto sem "meio espeto" na lista é vendido só inteiro. No pedido, registre como "Meio espeto de <nome do espeto>".';
   return out.trim();
 }
 
 // Calcula itens, taxa e total (o mesmo cálculo no resumo e no registro, para o valor nunca mudar)
 function calcular(input, s) {
-  const menu = db.prepare('SELECT name, price, category FROM menu_items WHERE available = 1').all();
+  const menu = db.prepare('SELECT name, price, category, half_price FROM menu_items WHERE available = 1').all();
   const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(espeto|espetos)( de)? /, '').trim();
   let total = 0;
   const lines = input.itens.map((it) => {
-    // "Meio espeto de X" = metade do preço do espeto inteiro X
+    // "Meio espeto de X" = preço do meio espeto da placa
     const inteiro = menu.find((x) => norm(x.name) === norm(it.nome));
     const meio = inteiro ? null : /^(1\/2|½|meio)( espeto)?( de)? /i.exec(it.nome.trim());
     const base = meio ? it.nome.trim().slice(meio[0].length) : it.nome;
     const m = inteiro || menu.find((x) => norm(x.name) === norm(base));
-    const unit = m ? (meio && m.category === 'Espetos' ? m.price / 2 : m.price) : Number(it.preco_unitario) || 0;
+    const unit = m ? (meio && m.category === 'Espetos' ? (m.half_price || m.price / 2) : m.price) : Number(it.preco_unitario) || 0;
     const sub = unit * it.quantidade;
     total += sub;
     return `${it.quantidade}x ${it.nome}${it.observacao ? ` (${it.observacao})` : ''} — R$ ${sub.toFixed(2)}`;
