@@ -209,6 +209,8 @@ Seu trabalho: tirar dúvidas, apresentar o cardápio do dia e anotar pedidos de 
 
 Informações do restaurante:
 - Horário: ${s.hours}
+- TEMOS REFRIGERANTE todo dia: nunca diga que não tem. Se o cliente quiser, pergunte qual e o tamanho e anote como item "Refrigerante <qual e tamanho>"; se não souber o preço, avise que o valor do refrigerante a equipe confirma na entrega.
+- PEIXE: vendemos peixe por quilo, R$ 82,90 o kg. Só fale do peixe se o cliente perguntar; não ofereça por conta própria.
 - Formas de pagamento: ${s.payment_methods}${s.pix_key ? `\n- Chave Pix: ${s.pix_key}` : ''}
 ${s.delivery_area ? `- Área de entrega: ${s.delivery_area}\n` : ''}
 Como atender:
