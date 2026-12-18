@@ -591,6 +591,7 @@ async function checkAlerts() {
 async function init() {
   const m = await api('/meta'); STAGES = m.stages;
   const s = await api('/settings'); $('#brand').textContent = s.restaurant_name;
+  $('#brand').title = 'Versão ' + (m.versao || 'antiga'); $('#brand').insertAdjacentHTML('afterend', `<div class="muted" style="font-size:11px;padding:0 12px">versão ${esc(m.versao || 'antiga')}</div>`);
   $('#login').style.display = 'none'; route(); loadConvs();
   setInterval(loadPrinter, 5000); loadPrinter();
   setInterval(loadWa, 3000); loadWa();
