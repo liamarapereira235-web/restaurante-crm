@@ -346,9 +346,7 @@ async function runTool(name, input, contact) {
       // Correção: atualiza o MESMO pedido (não cria outro e não imprime de novo)
       // Trava contra pedido repetido: cliente que já tem pedido nas últimas 3h (ok, obrigado, comprovante do Pix...)
       // nunca gera pedido NOVO; igual = ignora, diferente = corrige o mesmo pedido.
-      const prev = db.prepare(`SELECT id, items, total, printed, vias_ok FROM orders WHERE contact_id = ? AND created_at >= datetime('now', '${input.corrige_pedido_anterior ? '-12 hours' : '-3 hours'}') ORDER BY id DESC LIMIT 1`).get(contact.id);
-      if (prev && prev.items === lines.join('\n') && Math.abs(prev.total - total) < 0.01)
-        return `Este pedido JÁ ESTÁ REGISTRADO (#${prev.id}) e já foi para a cozinha. NÃO registre de novo. Só responda curto e gentil (ex: se mandou comprovante, agradeça e diga que o pedido já está sendo preparado).`;
+      const prev = db.prepare(`SELECT id, items, total, address, payment, notes, printed, vias_ok FROM orders WHERE contact_id = ? AND created_at >= datetime('now', '${input.corrige_pedido_anterior ? '-12 hours' : '-3 hours'}') ORDER BY id DESC LIMIT 1`).get(contact.id);
       const futura = /^\d{4}-\d{2}-\d{2}$/.test(input.data_entrega || '') && input.data_entrega !== hojeISO();
       if (futura) {
         const [y, m, d] = input.data_entrega.split('-');
@@ -356,12 +354,31 @@ async function runTool(name, input, contact) {
         input.observacoes = `ENCOMENDA PARA ${dn} ${d}/${m}${input.horario_entrega ? ' ÀS ' + input.horario_entrega.toUpperCase() : ''}${input.observacoes ? '. ' + input.observacoes : ''}`;
       } else if (input.horario_entrega) input.observacoes = `ENTREGAR ÀS ${input.horario_entrega.toUpperCase()}${input.observacoes ? '. ' + input.observacoes : ''}`;
       else if (antesDasEntregas(s)) input.observacoes = `ENCOMENDA - ENTREGAR A PARTIR DAS ${s.delivery_start}H${input.observacoes ? '. ' + input.observacoes : ''}`;
+      // Só conta como correção se mudou de verdade: itens, total, endereço, pagamento ou observação (ignora acento, maiúscula, pontuação)
+      const semAuto = (t) => String(t || '').replace(/^ENCOMENDA - ENTREGAR A PARTIR DAS \d+H(\. )?/, ''); // aviso automático do horário não conta
+      const nz = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+      const mudou = prev ? {
+        itens: nz(prev.items) !== nz(lines.join('\n')),
+        total: Math.abs(prev.total - total) >= 0.01,
+        endereco: nz(prev.address) !== nz(input.endereco),
+        pagamento: nz(prev.payment) !== nz(input.forma_pagamento),
+        obs: nz(semAuto(prev.notes)) !== nz(semAuto(input.observacoes)),
+      } : null;
+      if (prev && !mudou.itens && !mudou.total && !mudou.endereco && !mudou.pagamento && !mudou.obs)
+        return `Este pedido JÁ ESTÁ REGISTRADO (#${prev.id}) e já foi para a cozinha. NÃO registre de novo. Só responda curto e gentil (ex: se mandou comprovante, agradeça e diga que o pedido já está sendo preparado).`;
       if (prev) {
         const impresso = prev.printed || prev.vias_ok;
         db.prepare(`UPDATE orders SET items = ?, total = ?, address = ?, payment = ?, notes = ?, delivery_fee = ?${impresso ? ', printed = 1' : ''} WHERE id = ?`)
           .run(lines.join('\n'), total, input.endereco, input.forma_pagamento, input.observacoes, fee, prev.id);
         if (impresso) {
-          const aviso = `✏️ Pedido #${prev.id} CORRIGIDO pelo cliente (já estava impresso, não imprime de novo). Agora ficou:\n${lines.join('\n')}\nTotal: ${brl(total)}${input.observacoes ? '\nObs: ' + input.observacoes : ''}`;
+          const br = (t) => String(t).replace(/R\$ (\d+)\.(\d{2})/g, 'R$ $1,$2');
+          const o = [];
+          if (mudou.itens) o.push(`ANTES:\n${br(prev.items)}\nAGORA:\n${br(lines.join('\n'))}`);
+          if (mudou.total) o.push(`Total: ${brl(prev.total)} → ${brl(total)}`);
+          if (mudou.endereco) o.push(`Endereço: ${prev.address} → ${input.endereco}`);
+          if (mudou.pagamento) o.push(`Pagamento: ${prev.payment} → ${input.forma_pagamento}`);
+          if (mudou.obs) o.push(`Observação: ${prev.notes || '(nenhuma)'} → ${input.observacoes || '(nenhuma)'}`);
+          const aviso = `✏️ Pedido #${prev.id} MUDOU (já estava impresso, não imprime de novo). O que mudou:\n${o.join('\n')}`;
           db.prepare(`INSERT INTO messages (contact_id, direction, sender, text) VALUES (?, 'out', 'sistema', ?)`).run(contact.id, aviso);
           db.prepare(`UPDATE contacts SET alert_at = datetime('now'), alert_msg = ? WHERE id = ?`).run(`✏️ Pedido #${prev.id} foi CORRIGIDO: avise a cozinha`, contact.id);
         }
