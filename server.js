@@ -178,11 +178,25 @@ function printAuth(req, res, next) {
   agentSeenAt = Date.now();
   next();
 }
+// Cada via sai UMA vez: entregue a um programa de impressão, fica reservada 3 min
+// (evita cópias se houver 2 programas abertos ou se o "impresso" não chegar). Máx 2 tentativas.
+const entregues = new Map(); // 'pedido-via' -> { at, n }
 app.get('/print/queue', printAuth, (_req, res) => {
   const s = getSettings();
+  // Pedido velho nunca volta a imprimir
+  db.prepare("UPDATE orders SET printed = 1 WHERE printed = 0 AND created_at < datetime('now', '-12 hours')").run();
+  const agora = Date.now();
   const list = db.prepare(`SELECT o.*, c.name, c.phone FROM orders o JOIN contacts c ON c.id = o.contact_id WHERE o.printed = 0 ORDER BY o.id LIMIT 5`).all()
     .flatMap((o) => [[1, 'VIA DO RESTAURANTE'], [2, 'VIA DO MOTOBOY']]
-      .filter(([bit]) => !(o.vias_ok & bit)).map(([bit, via]) => ({ id: `${o.id}-${bit}`, text: receiptText(o, s, via) })));
+      .filter(([bit]) => !(o.vias_ok & bit)).map(([bit, via]) => ({ id: `${o.id}-${bit}`, o, bit, via })))
+    .filter((x) => {
+      const e = entregues.get(x.id);
+      if (e && agora - e.at < 180000) return false;
+      if (e && e.n >= 2) { db.prepare('UPDATE orders SET vias_ok = vias_ok | ? WHERE id = ?').run(x.bit, x.o.id); db.prepare('UPDATE orders SET printed = 1 WHERE id = ? AND vias_ok = 3').run(x.o.id); return false; }
+      entregues.set(x.id, { at: agora, n: (e?.n || 0) + 1 });
+      return true;
+    })
+    .map((x) => ({ id: x.id, text: receiptText(x.o, s, x.via) }));
   if (printTestPending) {
     list.unshift({ id: 'teste', text: receiptText({ id: 'TESTE', created_at: new Date().toISOString().slice(0, 19).replace('T', ' '), name: 'Cliente Teste', phone: '5551999999999',
       address: 'Rua Exemplo, 123 - Centro', items: '1x Picanha — R$ 99.90\n1x Maionese 400g — R$ 16.90', delivery_fee: 6, total: 122.8, payment: 'Pix', notes: 'IMPRESSÃO DE TESTE' }, s) });
@@ -193,6 +207,7 @@ app.post('/print/done/:id', printAuth, (req, res) => {
   if (req.params.id === 'teste') printTestPending = false;
   else {
     const [id, bit] = req.params.id.split('-').map(Number);
+    entregues.delete(`${id}-${bit || 1}`); if (!bit) entregues.delete(`${id}-2`);
     db.prepare('UPDATE orders SET vias_ok = vias_ok | ? WHERE id = ?').run(bit || 3, id);
     db.prepare('UPDATE orders SET printed = 1 WHERE id = ? AND vias_ok = 3').run(id);
   }
@@ -496,7 +511,7 @@ const orderSql = `SELECT o.*, c.name, c.phone FROM orders o JOIN contacts c ON c
 api.get('/orders/to-print', (_req, res) => res.json(db.prepare(`${orderSql} WHERE o.printed = 0 ORDER BY o.id`).all()));
 api.get('/orders/:id', (req, res) => res.json(db.prepare(`${orderSql} WHERE o.id = ?`).get(req.params.id) || null));
 api.post('/orders/:id/printed', (req, res) => { db.prepare('UPDATE orders SET printed = 1 WHERE id = ?').run(req.params.id); res.json({ ok: true }); });
-api.post('/orders/:id/reprint', (req, res) => { db.prepare('UPDATE orders SET printed = 0, vias_ok = 0 WHERE id = ?').run(req.params.id); res.json({ ok: true }); });
+api.post('/orders/:id/reprint', (req, res) => { entregues.delete(`${req.params.id}-1`); entregues.delete(`${req.params.id}-2`); db.prepare('UPDATE orders SET printed = 0, vias_ok = 0 WHERE id = ?').run(req.params.id); res.json({ ok: true }); });
 api.post('/print-test', (_req, res) => { printTestPending = true; res.json({ ok: true, agentOnline: Date.now() - agentSeenAt < 30000 }); });
 api.get('/print-status', (_req, res) => res.json({ agentOnline: Date.now() - agentSeenAt < 30000 }));
 
