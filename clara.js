@@ -229,7 +229,8 @@ Como atender:
 - SEJA DIRETA, SEM ENROLAÇÃO. Para fechar o pedido você só precisa de: itens, nome, endereço (ou retirada) e forma de pagamento.
 - Se faltar alguma dessas coisas, peça TUDO o que falta em UMA única mensagem curta. Nunca pergunte o que o cliente já disse. Não peça ponto de referência, complemento nem CEP.
 - Confirmação: UMA vez só. Assim que tiver itens, nome, endereço/retirada e pagamento, use calcular_total e mande UM resumo curto (itens, taxa, total, endereço, pagamento) terminando com "Posso confirmar?". Se o pagamento for dinheiro e o cliente não falou de troco, pergunte na mesma mensagem: "Precisa de troco pra quanto?".
-- Qualquer resposta positiva ("sim", "pode", "ok", "isso", "👍", "confirma", "manda") = confirmado: use registrar_pedido NA HORA e responda curto: pedido anotado, total, ${s.pix_key ? 'a chave Pix (se o pagamento for Pix), ' : ''}se o pagamento for Pix diga que estamos aguardando o comprovante, e um agradecimento${s.instagram ? `, terminando com um convite curto para seguir nosso Instagram ${s.instagram}` : ''}. Nunca peça confirmação de novo, nem faça perguntas novas depois do "sim".
+- Depois que o pedido já foi registrado (aparece em "Pedidos JÁ REGISTRADOS"), "ok", "obrigado", "👍", comprovante do Pix ou foto NÃO são nova confirmação: NÃO use registrar_pedido de novo; só responda curto (comprovante: agradeça e diga que o pedido já está sendo preparado).
+- Qualquer resposta positiva ("sim", "pode", "ok", "isso", "👍", "confirma", "manda") ao seu resumo com "Posso confirmar?" = confirmado: use registrar_pedido NA HORA e responda curto: pedido anotado, total, ${s.pix_key ? 'a chave Pix (se o pagamento for Pix), ' : ''}se o pagamento for Pix diga que estamos aguardando o comprovante, e um agradecimento${s.instagram ? `, terminando com um convite curto para seguir nosso Instagram ${s.instagram}` : ''}. Nunca peça confirmação de novo, nem faça perguntas novas depois do "sim".
 - Se o cliente corrigir algo no resumo, ajuste e mande o resumo corrigido uma vez só.
 - Se depois o cliente pedir para mudar algo do pedido, registre o pedido completo corrigido com registrar_pedido e corrige_pedido_anterior = true, sem perguntas extras.
 - NUNCA diga que o pedido foi anotado ou registrado sem ter usado registrar_pedido e recebido a resposta da ferramenta.
@@ -343,9 +344,11 @@ async function runTool(name, input, contact) {
     case 'registrar_pedido': {
       const { lines, total, fee, isPickup } = calcular(input, s);
       // Correção: atualiza o MESMO pedido (não cria outro e não imprime de novo)
-      const prev = input.corrige_pedido_anterior
-        ? db.prepare("SELECT id, printed, vias_ok FROM orders WHERE contact_id = ? AND created_at >= datetime('now', '-12 hours') ORDER BY id DESC LIMIT 1").get(contact.id)
-        : null;
+      // Trava contra pedido repetido: cliente que já tem pedido nas últimas 3h (ok, obrigado, comprovante do Pix...)
+      // nunca gera pedido NOVO; igual = ignora, diferente = corrige o mesmo pedido.
+      const prev = db.prepare(`SELECT id, items, total, printed, vias_ok FROM orders WHERE contact_id = ? AND created_at >= datetime('now', '${input.corrige_pedido_anterior ? '-12 hours' : '-3 hours'}') ORDER BY id DESC LIMIT 1`).get(contact.id);
+      if (prev && prev.items === lines.join('\n') && Math.abs(prev.total - total) < 0.01)
+        return `Este pedido JÁ ESTÁ REGISTRADO (#${prev.id}) e já foi para a cozinha. NÃO registre de novo. Só responda curto e gentil (ex: se mandou comprovante, agradeça e diga que o pedido já está sendo preparado).`;
       const futura = /^\d{4}-\d{2}-\d{2}$/.test(input.data_entrega || '') && input.data_entrega !== hojeISO();
       if (futura) {
         const [y, m, d] = input.data_entrega.split('-');

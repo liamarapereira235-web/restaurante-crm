@@ -210,7 +210,7 @@ const api = express.Router();
 api.use(auth);
 api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
-const VERSAO = '18/12 impressão 1x';
+const VERSAO = '18/12 sem pedido repetido';
 api.get('/meta', (_req, res) => res.json({ versao: VERSAO, stages: STAGES, whatsapp: wa.status(), ai: !!process.env.ANTHROPIC_API_KEY }));
 api.get('/whatsapp', (_req, res) => res.json(wa.status()));
 api.post('/whatsapp/pair', async (req, res) => {
