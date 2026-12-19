@@ -101,7 +101,10 @@ function apagarCancelado(contactId) {
   db.prepare('DELETE FROM messages WHERE contact_id = ?').run(contactId);
   db.prepare("UPDATE contacts SET stage = 'em_atendimento', status = 'entrada', unread = 0, last_message_at = NULL, ai_enabled = 1 WHERE id = ?").run(contactId);
   // Se o pedido já tinha sido impresso, deixa um aviso para a cozinha não fazer
-  if (ped && (ped.printed || ped.vias_ok)) addMessage(contactId, 'out', 'sistema', `❌ O cliente CANCELOU o pedido #${ped.id}, que já tinha sido impresso. Avise a cozinha!`);
+  if (ped && (ped.printed || ped.vias_ok)) {
+    addMessage(contactId, 'out', 'sistema', `❌ O cliente CANCELOU o pedido #${ped.id}, que já tinha sido impresso. Avise a cozinha!`);
+    db.prepare("UPDATE contacts SET alert_at = datetime('now'), alert_msg = ? WHERE id = ?").run(`❌ Pedido #${ped.id} CANCELADO (já estava impresso): avise a cozinha`, contactId);
+  }
 }
 
 function handleInbound(phone, name, text, waId, jid) {
@@ -210,7 +213,7 @@ const api = express.Router();
 api.use(auth);
 api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
-const VERSAO = '18/12 correção certa';
+const VERSAO = '19/12 testado';
 api.get('/meta', (_req, res) => res.json({ versao: VERSAO, stages: STAGES, whatsapp: wa.status(), ai: !!process.env.ANTHROPIC_API_KEY }));
 api.get('/whatsapp', (_req, res) => res.json(wa.status()));
 api.post('/whatsapp/pair', async (req, res) => {
