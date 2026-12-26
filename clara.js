@@ -253,7 +253,7 @@ async function lerFotoCardapio(file) {
     model: MODEL,
     max_tokens: 4000,
     messages: [{ role: 'user', content: [
-      { type: 'image', source: { type: 'base64', media_type: file.endsWith('.png') ? 'image/png' : 'image/jpeg', data: buf.toString('base64') } },
+      { type: 'image', source: { type: 'base64', media_type: buf[0] === 0x89 ? 'image/png' : buf.slice(8, 12).toString() === 'WEBP' ? 'image/webp' : 'image/jpeg', data: buf.toString('base64') } },
       { type: 'text', text: `Esta é a foto do cardápio do dia de um restaurante de marmitas/buffet. Transcreva exatamente o que está na foto, neste formato:
 
 OPÇÕES E PREÇOS:

@@ -371,7 +371,7 @@ async function loadMenuPhoto() {
 async function sendMenuPhoto() {
   $('#mpStatus').innerHTML = '⏳ Enviando e lendo a foto... (uns 10 segundos)';
   try {
-    const r = await api('/menu-photo', { method: 'POST', body: { data: await readFile($('#mpFile')) } }); if (r.error) throw new Error(r.error);
+    const r = await api('/menu-photo', { method: 'POST', body: { data: await fotoMenor($('#mpFile')) } }); if (r.error) throw new Error(r.error);
     toast('📷 Foto salva! A Anni está lendo (até 1 minuto) e depois posta nos status');
   }
   catch (e) { toast(e.message, 1); }
@@ -460,6 +460,17 @@ async function addItem() {
 async function setAll(v) { await api('/menu/all', { method: 'POST', body: { available: v } }); loadMenu(); }
 
 // Fotos
+// Diminui a foto antes de enviar (foto de câmera passa de 5 MB e a IA recusa). Vira JPG de até 2000 px.
+async function fotoMenor(input) {
+  const f = input.files[0]; if (!f) throw new Error('Escolha uma foto');
+  try {
+    const img = await createImageBitmap(f);
+    const k = Math.min(1, 2000 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85);
+  } catch { return readFile(input); } // navegador não conseguiu abrir: manda como está
+}
 function readFile(input) {
   return new Promise((ok, fail) => { const f = input.files[0]; if (!f) return fail(new Error('Escolha uma foto')); const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(f); });
 }
